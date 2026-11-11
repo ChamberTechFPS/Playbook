@@ -184,7 +184,7 @@ function Invoke-RegistryPass {
         if ($e.path -like "$HivePrefix\*" -and (Test-Applies $e $Selected)) { Set-ManifestValue $e }
     }
     foreach ($e in @($Manifest.registryDeletes)) {
-        if ($e.path -like "$HivePrefix\*") { Remove-ManifestValue $e }
+        if ($e.path -like "$HivePrefix\*" -and (Test-Applies $e $Selected)) { Remove-ManifestValue $e }
     }
 }
 
@@ -231,7 +231,10 @@ if ($Mode -eq 'User') {
 
     # Classic context menu - an empty default value on this CLSID key. Set by a
     # reg.exe !cmd in 8-configure-windows, which the manifest does not model.
-    Set-ManifestValue ([pscustomobject]@{ path = "HKCU\$ClassicMenuKey"; value = ''; type = 'REG_SZ'; data = '' })
+    # Competitive preset only, like that !cmd.
+    if ($selected -contains 'preset-competitive') {
+        Set-ManifestValue ([pscustomobject]@{ path = "HKCU\$ClassicMenuKey"; value = ''; type = 'REG_SZ'; data = '' })
+    }
 
     foreach ($helper in @(
         @{ File = 'Enable-WindowedGameOptimizations.ps1'; Option = '' }

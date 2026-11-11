@@ -1,9 +1,10 @@
 #Requires -Version 5.1
 <#
 Copies the PostInstall companion folder to C:\ChamberTech\PostInstall, puts a
-"Driver Setup" shortcut on the desktop, and arranges for each user's next
-sign-in to finish setup (Complete-ChamberSetup.ps1 -Mode User) and then open the
-ChamberTech welcome page (PostInstall\Welcome.html), once.
+"ChamberTech Hub" shortcut on the desktop and a ChamberTech folder in the Start
+menu (ChamberTech Hub, Check my PC, ChamberTech Tools), and arranges for each
+user's next sign-in to finish setup (Complete-ChamberSetup.ps1 -Mode User) and
+then open the Hub (PostInstall\Welcome.html), once.
 
 The completion step and the two per-user helpers it calls are copied to
 C:\ChamberTech\Setup. On an injected install they are what actually applies
@@ -41,12 +42,12 @@ $launcher    = Join-Path $chamberRoot 'Show-ChamberWelcome.cmd'
 $setupDir    = Join-Path $chamberRoot 'Setup'
 $completion  = Join-Path $setupDir 'Complete-ChamberSetup.ps1'
 $setupFiles  = @('Complete-ChamberSetup.ps1', 'Enable-WindowedGameOptimizations.ps1', 'Enable-OledSafety.ps1')
-# The desktop shortcut opens the driver page, not the PostInstall folder. Whoever
-# uses the PC only needs drivers; Verify, Restore and START-HERE.bat stay in
-# C:\ChamberTech\PostInstall for ChamberTech support, out of the way.
-$shortcutName = 'Driver Setup.lnk'
+# The desktop shortcut opens the Hub page, not the PostInstall folder. The check
+# and the tools menu (START-HERE.bat) are reached from the Start menu folder.
+$shortcutName = 'ChamberTech Hub.lnk'
+$toolsMenu    = Join-Path $destDir 'START-HERE.bat'
 # Names earlier versions used. Removed so an upgrade doesn't leave two icons.
-$legacyShortcutNames = @('Chamber Post-Install.lnk')
+$legacyShortcutNames = @('Chamber Post-Install.lnk', 'Driver Setup.lnk')
 
 if (-not (Test-Path -LiteralPath $sourceDir)) {
     Write-Host "[WARN] PostInstall source not found at $sourceDir - skipping install."
@@ -99,11 +100,35 @@ try {
     $lnk.WorkingDirectory = $destDir
     # 12 is shell32's chip icon, so it reads as hardware rather than a web link.
     $lnk.IconLocation     = "$env:SystemRoot\System32\shell32.dll,12"
-    $lnk.Description      = 'The drivers this PC needs, with download links'
+    $lnk.Description      = 'What ChamberTech changed on this PC, what is left to do, and how to undo it'
     $lnk.Save()
     Write-Host "Desktop shortcut added for all users: $publicDesktop\$shortcutName"
 } catch {
     Write-Host "[WARN] Could not create the desktop shortcut: $($_.Exception.Message)"
+}
+
+# --- Start menu folder (all users) ----------------------------------------
+# START-HERE.bat asks for administrator itself, so these are plain shortcuts.
+try {
+    $startFolder = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'ChamberTech'
+    New-Item -ItemType Directory -Path $startFolder -Force | Out-Null
+    $startItems = @(
+        @{ Name = 'ChamberTech Hub';   Target = $welcomePage; Arguments = '';      Icon = 'shell32.dll,12'; Description = 'What ChamberTech changed on this PC, what is left to do, and how to undo it' }
+        @{ Name = 'Check my PC';       Target = $toolsMenu;   Arguments = 'check'; Icon = 'shell32.dll,22'; Description = 'Read-only check of every ChamberTech setting, then opens the Hub with the results' }
+        @{ Name = 'ChamberTech Tools'; Target = $toolsMenu;   Arguments = '';      Icon = 'shell32.dll,21'; Description = 'Support report, preview undo and undo' }
+    )
+    foreach ($item in $startItems) {
+        $lnk = $shell.CreateShortcut((Join-Path $startFolder "$($item.Name).lnk"))
+        $lnk.TargetPath       = $item.Target
+        $lnk.Arguments        = $item.Arguments
+        $lnk.WorkingDirectory = $destDir
+        $lnk.IconLocation     = "$env:SystemRoot\System32\$($item.Icon)"
+        $lnk.Description      = $item.Description
+        $lnk.Save()
+    }
+    Write-Host "Start menu folder added for all users: $startFolder"
+} catch {
+    Write-Host "[WARN] Could not create the Start menu shortcuts: $($_.Exception.Message)"
 }
 
 # Chamber 1.2.x wrote its shortcut to the running user's own Desktop, and 1.3.0

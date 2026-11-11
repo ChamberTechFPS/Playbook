@@ -39,6 +39,8 @@ Params:
   -Apply                Actually make the changes
   -Force                Skip the confirmation prompt (implies -Apply)
   -NoRestorePoint       Skip creating a System Restore point
+  -RestorePointOnly     Create a System Restore point and exit. Makes no other
+                        change. Phase 0 passes this on a traditional run.
   -IncludeHags          Also revert HwSchMode - off by default, see notes below
   -IncludeXbox          Also restore Xbox services and packages
 
@@ -51,7 +53,8 @@ Notes:
   the same account that ran the playbook.
 
   The companion scope removes what runs at sign-in (the Startup launcher, the
-  setup completion task and scripts) and the Driver Setup shortcut. It leaves
+  setup completion task and scripts), the ChamberTech Hub shortcuts (and the
+  older Driver Setup one) and the Hub's receipt.js / verify.js. It leaves
   C:\ChamberTech\PostInstall, which this script runs from, and the deployment
   receipt; delete C:\ChamberTech by hand once you no longer need them.
 #>
@@ -67,6 +70,7 @@ param(
     [switch]$Apply,
     [switch]$Force,
     [switch]$NoRestorePoint,
+    [switch]$RestorePointOnly,
     [switch]$IncludeHags,
     [switch]$IncludeXbox
 )
@@ -83,6 +87,36 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     Write-Host '  This script needs Administrator. Right-click START-HERE.bat > Run as administrator.' -ForegroundColor Red
     Write-Host ''
     exit 2
+}
+
+# Creates a System Restore point. System Protection is turned on for the system
+# drive first, because it is off on many Windows 11 installs, and it stays on.
+# Checkpoint-Computer only warns, without throwing, when Windows refuses a
+# second point inside its 24-hour window, so the warning is captured and
+# reported instead of being counted as a new point.
+function New-ChamberRestorePoint {
+    param([Parameter(Mandatory)][string]$Description)
+    try {
+        $rpWarnings = @()
+        Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction Stop
+        Checkpoint-Computer -Description $Description -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop -WarningAction SilentlyContinue -WarningVariable rpWarnings
+        if (@($rpWarnings).Count -gt 0) {
+            return @{ Created = $false; Detail = "Windows did not create one: $(@($rpWarnings) -join ' ')" }
+        }
+        return @{ Created = $true; Detail = 'created' }
+    } catch {
+        return @{ Created = $false; Detail = "could not create: $($_.Exception.Message)" }
+    }
+}
+
+# --- Restore point only - create it, report and exit ---------------------------
+# Exit 0 either way: phase 0 calls this before the playbook changes anything, and
+# a missing restore point must not stop the run.
+if ($RestorePointOnly) {
+    $rp = New-ChamberRestorePoint -Description 'Before ChamberTech Playbook'
+    if ($rp.Created) { Write-Host '  System Restore point created: Before ChamberTech Playbook' -ForegroundColor Green }
+    else { Write-Host "  System Restore point not created - $($rp.Detail)" -ForegroundColor Yellow }
+    exit 0
 }
 
 function Write-Result {
@@ -459,6 +493,7 @@ if ($Snapshot) {
     $installedAppx = @()
     try {
         $allTargets = @($manifest.debloat.balanced) + @($manifest.debloat.xbox)
+        if ($manifest.debloat.PSObject.Properties.Name -contains 'everyday') { $allTargets += @($manifest.debloat.everyday) }
         $installedAppx = @($allTargets | Where-Object {
             @(Get-AppxPackage -AllUsers -Name $_ -ErrorAction SilentlyContinue).Count -gt 0
         })
@@ -584,13 +619,9 @@ if ($Apply) {
     New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
 
     if (-not $NoRestorePoint) {
-        try {
-            Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction Stop
-            Checkpoint-Computer -Description "Before Chamber Restore" -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop
-            Add-Action 'RESTORED' 'Safety' 'System Restore point' 'created'
-        } catch {
-            Add-Action 'SKIPPED' 'Safety' 'System Restore point' "could not create: $($_.Exception.Message)"
-        }
+        $rp = New-ChamberRestorePoint -Description 'Before Chamber Restore'
+        if ($rp.Created) { Add-Action 'RESTORED' 'Safety' 'System Restore point' 'created' }
+        else { Add-Action 'SKIPPED' 'Safety' 'System Restore point' $rp.Detail }
     }
 
     # Registry backup of every key the manifest touches. Exported at full key
@@ -809,6 +840,18 @@ if (Test-Scope 'bcd') {
             Add-Action 'PLANNED' 'BCD' $flag.flag 'bcdedit /deletevalue'
         }
     }
+    # tscsyncpolicy was retired in 2.0.0, so it is no longer a manifest flag, but
+    # a PC set up by Chamber 1.x may still carry it. bcdedit exits non-zero when
+    # the value is not set, which here only means there is nothing to undo.
+    if ($Apply) {
+        if ((Invoke-NativeTool -FilePath 'bcdedit.exe' -Arguments @('/deletevalue', 'tscsyncpolicy')).ExitCode -eq 0) {
+            Add-Action 'RESTORED' 'BCD' 'tscsyncpolicy' 'deleted - Windows default restored'
+        } else {
+            Add-Action 'SKIPPED' 'BCD' 'tscsyncpolicy' 'already absent'
+        }
+    } else {
+        Add-Action 'PLANNED' 'BCD' 'tscsyncpolicy' 'bcdedit /deletevalue, if an earlier Chamber set it'
+    }
     if ($null -ne $manifest.bcd.timeout) {
         if ($Apply) {
             Invoke-RestoreTool 'BCD' 'Boot timeout' "$($manifest.bcd.timeout) -> 30" 'bcdedit.exe' @('/timeout', '30')
@@ -894,6 +937,8 @@ if (Test-Scope 'hosts') {
 if (Test-Scope 'debloat') {
     Write-Host '  --- AppX packages ---' -ForegroundColor DarkMagenta
     $targets = @($manifest.debloat.balanced)
+    # Removed by the Competitive preset only. Manifests before 2.0 have no such list.
+    if ($manifest.debloat.PSObject.Properties.Name -contains 'everyday') { $targets += @($manifest.debloat.everyday) }
     if ($IncludeXbox) { $targets += @($manifest.debloat.xbox) }
 
     $needStore = [System.Collections.Generic.List[string]]::new()
@@ -946,7 +991,11 @@ if (Test-Scope 'companion') {
     $chamberRoot = 'C:\ChamberTech'
     $companionItems = @(
         @{ Label = 'Sign-in launcher';           Path = Join-Path ([Environment]::GetFolderPath('CommonStartup')) 'Chamber Welcome.lnk' }
+        @{ Label = 'ChamberTech Hub shortcut';   Path = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'ChamberTech Hub.lnk' }
         @{ Label = 'Driver Setup shortcut';      Path = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Driver Setup.lnk' }
+        @{ Label = 'Start Menu folder';          Path = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'ChamberTech' }
+        @{ Label = 'Hub receipt data';           Path = Join-Path $chamberRoot 'receipt.js' }
+        @{ Label = 'Hub check results';          Path = Join-Path $chamberRoot 'verify.js' }
         @{ Label = 'Show-ChamberWelcome.cmd';    Path = Join-Path $chamberRoot 'Show-ChamberWelcome.cmd' }
         @{ Label = 'Welcome run id';             Path = Join-Path $chamberRoot 'welcome-id.txt' }
         @{ Label = 'Setup completion scripts';   Path = Join-Path $chamberRoot 'Setup' }

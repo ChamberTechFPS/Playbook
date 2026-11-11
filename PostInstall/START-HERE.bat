@@ -1,18 +1,41 @@
 @echo off
 title ChamberTech Playbook - Tools
 
-rem Verify reads, and Restore writes, system settings. Both need an elevated
-rem prompt, so stop here with instructions rather than fail halfway through.
+rem Verify reads, and Restore writes, system settings, and both need an elevated
+rem prompt. Ask Windows for it here (one UAC prompt) rather than send people off
+rem to right-click.
+rem
+rem Usage:  START-HERE.bat          the tools menu
+rem         START-HERE.bat check    run the check, open the Hub, exit
+rem
+rem The relaunch adds "elevated" as a second argument. If the admin test still
+rem fails with it present, stop: relaunching again would only loop.
 net session >nul 2>&1
-if errorlevel 1 (
-    echo.
-    echo   This needs administrator rights.
-    echo   Close this window, right-click START-HERE.bat and choose
-    echo   "Run as administrator".
-    echo.
-    pause
-    exit /b 1
-)
+if not errorlevel 1 goto elevated
+if /i "%~2"=="elevated" goto noadmin
+
+set "CT_SELF=%~f0"
+set "CT_MODE=menu"
+if /i "%~1"=="check" set "CT_MODE=check"
+echo.
+echo   Asking Windows for administrator permission...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Start-Process -FilePath $env:CT_SELF -ArgumentList $env:CT_MODE, 'elevated' -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
+if errorlevel 1 goto noadmin
+exit /b 0
+
+:noadmin
+echo.
+echo   Administrator permission was not given, so nothing was run
+echo   and nothing was changed.
+echo.
+echo   To try again, open this from the Start menu and choose Yes
+echo   when Windows asks.
+echo.
+pause
+exit /b 1
+
+:elevated
+if /i "%~1"=="check" goto check
 
 :menu
 cls
@@ -21,7 +44,7 @@ echo   ============================================
 echo     CHAMBERTECH PLAYBOOK - TOOLS
 echo   ============================================
 echo.
-echo    [W]  Driver setup page (start here after install)
+echo    [W]  Open the ChamberTech Hub (start here after install)
 echo    [3]  Open the Drivers folder
 echo    [4]  Read the guide
 echo.
@@ -36,15 +59,25 @@ echo.
 echo    [Q]  Quit
 echo.
 set /p choice="   Select: "
-if /i "%choice%"=="1" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Verify-Chamber.ps1" & pause & goto menu
-if /i "%choice%"=="2" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Verify-Chamber.ps1" -ClientReport & pause & goto menu
+if /i "%choice%"=="1" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Verify-Chamber.ps1" -OpenHub & pause & goto menu
+if /i "%choice%"=="2" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Verify-Chamber.ps1" -ClientReport -OpenHub & pause & goto menu
 if /i "%choice%"=="3" explorer "%~dp0Drivers" & goto menu
 if /i "%choice%"=="4" notepad "%~dp0README.txt" & goto menu
-if /i "%choice%"=="W" start "" "%~dp0Welcome.html" & goto menu
+rem explorer, not start: this window is elevated and the browser should not be.
+if /i "%choice%"=="W" explorer "%~dp0Welcome.html" & goto menu
 if /i "%choice%"=="5" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Restore-Chamber.ps1" & pause & goto menu
 if /i "%choice%"=="6" goto restore
 if /i "%choice%"=="Q" exit /b
 goto menu
+
+:check
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Verify-Chamber.ps1" -OpenHub
+echo.
+echo   The ChamberTech Hub is opening with these results.
+echo   You can close this window.
+echo.
+pause
+exit /b 0
 
 :restore
 cls

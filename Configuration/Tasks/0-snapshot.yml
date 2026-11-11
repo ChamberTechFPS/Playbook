@@ -1,8 +1,24 @@
 title: Pre-Install Snapshot
 actions:
+  - !status: {status: 'Step 1 of 8: Creating a Windows restore point', oobe: false}
+
+  # A System Restore point before anything changes, as a second way back next
+  # to the snapshot below. The script turns System Protection on for the system
+  # drive if it is off, reports what happened and always exits 0.
+  #
+  # oobe: false - an injected first-boot install has nothing to roll back to.
+  # errorAction: Log - no restore point is not a reason to stop provisioning.
+  - !cmd:
+      exeDir: true
+      runas: currentUserElevated
+      command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "..\PostInstall\Verify\Restore-Chamber.ps1" -RestorePointOnly'
+      wait: true
+      errorAction: Log
+      oobe: false
+
   - !status: {status: 'Step 1 of 8: Saving your current settings so they can be restored'}
 
-  # Runs before any other phase so it records the machine as Windows shipped it.
+  # Runs before any phase changes a setting so it records the machine as Windows shipped it.
   #
   # Restore-Chamber.ps1 reads the same verification-manifest.json the verifier
   # uses, so the snapshot covers exactly the values this playbook is about to

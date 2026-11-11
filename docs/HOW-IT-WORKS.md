@@ -4,12 +4,14 @@
 
 The details behind the one-click run: what each phase changes, what I deliberately leave out, which apps are removed, and how Verify and Restore work.
 
+2.0 adds two presets. Everything below describes **Competitive**, which is what 1.x applied. **Daily Driver** runs the same ten phases but skips the power plan, the look and animation changes, the shorter shutdown timeouts and the everyday-app removals. The side-by-side is in [Presets and options](PRESETS.md).
+
 ## The ten phases
 
 | #  | Phase      | Description                                                                          |
 | --- | ---------- | ------------------------------------------------------------------------------------ |
 | 1  | Power Plan | Hardware-aware plan: Ultimate Performance on desktops, Balanced-based on dual-CCD X3D and laptops; USB suspend and PCIe ASPM off |
-| 2  | BCD Tweaks | TSC sync policy, boot animation off, 15-second boot menu (only dual-boot PCs ever see it) |
+| 2  | BCD Tweaks | Boot animation off, 15-second boot menu (only dual-boot PCs ever see it). Removes the `tscsyncpolicy` flag earlier versions set |
 | 3  | Services   | Disables telemetry and unused services and 9 telemetry scheduled tasks. Search, SysMain and typing services stay on |
 | 4  | Registry   | MMCSS priority, Game Mode enforced on, windowed-game flip model, Fault Tolerant Heap off, mouse accel off, visual effects |
 | 5  | Privacy    | Telemetry policies and loggers off, telemetry programs blocked, no web results or highlights in search, indexing pauses during games, no P2P update uploads, no background Store apps |
@@ -25,6 +27,7 @@ Some tweaks are popular in other playbooks and guides. I either tried them or lo
 
 | Tweak | Why it's not in the playbook |
 | --- | --- |
+| `bcdedit /set tscsyncpolicy Enhanced` | Microsoft documents it as a debugging option, and I never measured a gain from it. 2.0 removes the flag from PCs that earlier versions set it on |
 | Turning off Windows Search | File search in Start and File Explorer gets slow, and Outlook search stops working. The playbook keeps it on and has it pause while Game Mode is active |
 | Turning off SysMain | No measured gain, and it can lengthen game and app load times |
 | `NetworkThrottlingIndex = 0xFFFFFFFF` | Published testing found no latency benefit. 1.4.0 puts back the Windows default of 10 |
@@ -52,12 +55,24 @@ Removed apps can be reinstalled at any time from the Microsoft Store, which Cham
 
 ## Post-install tools, Verify and Restore
 
-The playbook ships with a simple post-install folder. During the Finalize phase, the playbook copies it to `C:\ChamberTech\PostInstall`, adds a **Driver Setup** shortcut to the desktop of every account, and opens that page (`Welcome.html`) once at the next sign-in. The page lists drivers only; the folder holds the support tools, which users don't need to see:
+During the Finalize phase, the playbook copies its post-install folder to `C:\ChamberTech\PostInstall`, adds a **ChamberTech Hub** shortcut to the desktop of every account and a **ChamberTech** folder to the Start menu, and opens the Hub (`Welcome.html`) once at the next sign-in.
+
+The Hub is one local page. It opens from disk, loads nothing from the internet and runs nothing in the background. It shows:
+
+- the preset and options you picked, with how to reverse each one
+- the drivers still to install
+- the result of the last check, in plain language
+- whether the PC meets each anti-cheat's published requirements (Secure Boot, TPM, Memory Integrity)
+- how to undo the playbook
+
+The Start menu folder has **ChamberTech Hub**, **Check my PC** (runs the check, then opens the Hub with the results) and **ChamberTech Tools** (support report and undo). They ask for administrator rights themselves, so there is nothing to right-click.
+
+Before any phase runs, phase 0 saves the settings the playbook is about to change, and on a normal run it also makes a Windows restore point. A USB install skips the restore point, because a fresh install has nothing to roll back to.
 
 ```
 PostInstall/
-├── START-HERE.bat       Support menu: verify, support report, undo (run as admin)
-├── Welcome.html         Driver Setup page: opened once at first sign-in, and by the desktop shortcut
+├── START-HERE.bat       ChamberTech Tools menu: check, support report, undo (asks for admin itself)
+├── Welcome.html         ChamberTech Hub: opened once at first sign-in, and by the desktop shortcut
 ├── Drivers/
 │   ├── Chipset/         Install FIRST (AMD/Intel links inside), then reboot
 │   ├── NVIDIA/          Drop your driver here — NVCleanstall recommended
@@ -68,7 +83,9 @@ PostInstall/
 
 Verification is read-only and checks **every tweak the playbook applies** — all registry values, service states, scheduled tasks, BCD flags, leftover hosts entries from older versions, and debloat targets — against actual system state, plus Secure Boot, VBS, HAGS, and MSI mode. It also flags setup problems the playbook cannot fix for you: a monitor below its fastest refresh rate, NIC power saving, memory at JEDEC speed (XMP/EXPO off), and a missing AMD 3D V-Cache driver on dual-CCD X3D CPUs. The manifest is generated directly from the playbook source, so checks never drift from what the playbook actually does. Results save as JSON; option 2 creates a `ChamberReport` zip on the Desktop for support.
 
-It also reads `C:\ChamberTech\deployment-receipt.json` when one exists. The receipt is written during the playbook run and records which options were actually selected — something the system state alone cannot tell you, since an option that was never chosen and an option that failed leave the machine looking identical. With it, the report distinguishes the two, and says whether the run finished. Machines set up before receipts existed simply report without one.
+It also reads `C:\ChamberTech\deployment-receipt.json` when one exists. The receipt is written during the playbook run and records the preset and the options that were actually selected — something the system state alone cannot tell you, since an option that was never chosen and an option that failed leave the machine looking identical. With it, the check treats a selected option that is not applied as a failure, treats an unselected one as simply not selected, and says whether the run finished. Machines set up before receipts existed report without one.
+
+The Hub reads two small files the scripts write next to the receipt: `C:\ChamberTech\receipt.js` (the receipt, minus the computer name) and `C:\ChamberTech\verify.js` (the last check's results). Both stay on the PC.
 
 ## Does any game require BitLocker?
 

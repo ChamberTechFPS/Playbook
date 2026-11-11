@@ -3,6 +3,58 @@
 All notable changes to Chamber Playbook are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer](https://semver.org).
 
+## [2.0.0] - Unreleased (beta)
+
+2.0 is about being comfortable running it. You pick a preset instead of trusting one fixed setup, the risky choices each get their own page with a way back, and after the run a local page shows what was applied, checks it, and tells you where your PC stands with anti-cheat. It includes everything in 1.4.0 below.
+
+**Beta.** This has passed the repository's static checks only. Nothing in it has been run end to end on Windows yet; see *Not yet tested* at the end of this section.
+
+### Highlights
+- Two presets on the first page: **Competitive** (the same setup 1.x applied) and **Daily Driver** (the same gaming and privacy baseline, but Windows keeps its look, power plan and everyday apps).
+- The **ChamberTech Hub** replaces the Driver Setup page: your preset and choices, how to reverse each one, the last check in plain language, and an anti-cheat readiness card.
+- **Start > ChamberTech** has *Check my PC* and *ChamberTech Tools*. They ask for administrator rights themselves. No more right-click > Run as administrator.
+- A Windows restore point is made before a normal run, next to the settings snapshot.
+- The check now knows what you selected: an option you ticked that did not apply is a failure, and one you left off is not.
+- The `tscsyncpolicy` boot flag is gone.
+
+Major bump: a required new wizard page, defaults that depend on the preset, and a renamed desktop shortcut.
+
+### Added
+- **Presets** (`preset-competitive`, `preset-daily`; a picture-tile page, Competitive by default so an unattended USB build behaves like 1.x). Daily Driver skips: the ChamberTech power plan and `PowerThrottlingOff` (phase 1); `DisablePagingExecutive`, the shorter shutdown timeouts and the animation values (phase 4); the everyday-app removals, OneDrive and the Outlook reinstall block (phase 6); and the taskbar layout, File Explorer, classic right-click menu, lock screen, dark mode, transparency and Snap Assist changes (phase 8). Everything else is the same in both. The side-by-side is in `docs/PRESETS.md`.
+- **Everyday apps are their own debloat group.** Outlook, Teams, Phone Link, the media apps, Family/People/To Do, Sticky Notes, Alarms & Clock and Quick Assist moved from the balanced list to an `everyday` list that only Competitive removes. `Invoke-BalancedDebloat.ps1 -KeepEverydayApps` is the Daily Driver call. The verification manifest carries the group as `debloat.everyday`.
+- **ChamberTech Hub** (`PostInstall/Welcome.html`, same file name). One local page with no remote resources. It reads `C:\ChamberTech\receipt.js` and `C:\ChamberTech\verify.js`, which the receipt writer and the check write next to the receipt; neither holds the computer name. `Welcome.html?demo` renders labelled sample data on any machine.
+- **Anti-cheat readiness** in the Hub: Secure Boot, TPM 2.0 and Memory Integrity state against what Vanguard, Javelin (Battlefield 6), Ricochet (Call of Duty), FACEIT, Easy Anti-Cheat and BattlEye publish, dated, with the publisher's page as the authority. It reports requirements met, not a guarantee.
+- **Start menu folder** `ChamberTech` for every account: *ChamberTech Hub*, *Check my PC*, *ChamberTech Tools*. `START-HERE.bat` elevates itself and takes a `check` argument.
+- **Restore point before a normal run** (phase 0, `oobe: false`). `Restore-Chamber.ps1 -RestorePointOnly` creates it. A USB install skips it: a fresh install has nothing to roll back to.
+- **New checks:** TPM 2.0, Memory Integrity and Windows Update pause state, and stable ids on the checks the Hub reads.
+- **Windows PowerShell 5.1 parse check in CI.** Every `.ps1` is parsed with the engine it runs under before anything is packaged. The workflow also builds on pushes to `v2.0-beta` and on pull requests.
+- **Validator rules:** the preset page must be first, required and have a default; picture tiles need their image and two valid gradient colours; `Welcome.html` may load local files but nothing remote.
+
+### Changed
+- **The security page is two pages.** *Windows Update* (pause updates, block driver updates) and, last, *Security* (VBS and Memory Integrity, Smart App Control). Each has a "leave unticked if unsure" line and a *Learn more* link to `docs/PRESETS.md`. Option ids are unchanged.
+- ***Turn off VBS and Memory Integrity*** now says which games can lock you out without it: Battlefield 6, FACEIT, and Valorant accounts Riot has restricted.
+- **The check is receipt-aware.** With a receipt, a selected option that is not applied fails; an unselected one is reported as not selected. Without a receipt it behaves as before. A Daily Driver install no longer gets a power plan warning for running Windows' own plan.
+- **Desktop shortcut renamed** *Driver Setup* to *ChamberTech Hub*. The old one is removed on upgrade.
+- **Wizard and first-boot text** no longer promise a power plan to everyone, since Daily Driver keeps Windows' own.
+- **README:** presets, the Hub, and an anti-cheat table that lists what each anti-cheat requires instead of a tick.
+
+### Removed
+- **`bcdedit /set tscsyncpolicy Enhanced`.** Microsoft documents it as a debugging option and I never measured a gain. Phase 2 now deletes the flag, so an upgrade cleans it up.
+
+### Upgrading from 1.x
+- Pick **Competitive** to keep what you have. AME runs the preset's actions on an upgrade as well as on a fresh install.
+- Picking **Daily Driver** on a PC that already ran 1.x does not undo the Competitive changes, because Daily Driver works by leaving things alone. Run Undo first, then run 2.0.
+
+### Rollback notes
+- Presets add no new registry values, services or tasks; they only decide which existing ones are written. Undo covers both.
+- `tscsyncpolicy`: `bcdedit /set tscsyncpolicy Enhanced` puts it back.
+- Hub and shortcuts: `Restore-Chamber.ps1 -Scope companion -Apply` removes the desktop shortcut, the Start menu folder, the sign-in launcher, `receipt.js` and `verify.js`.
+
+### Not yet tested
+- No part of 2.0 has run on Windows. The PowerShell and batch changes were written without a Windows machine and have not been executed; the CI parse check has not run yet either.
+- The picture-tile page, the split security pages and the upgrade path from 1.3.0/1.4.0 need a pass through AME Wizard on 26100, 26200 and 26300, for a normal run and a USB install, with each preset.
+- The anti-cheat requirements in the Hub and the README were read from publisher pages on 2026-11-10 and should be rechecked before release. The FACEIT row comes from secondary coverage.
+
 ## [1.4.0] - Unreleased
 
 Chamber is now the **ChamberTech Playbook**, and the repository moved to [ChamberTechFPS/Playbook](https://github.com/ChamberTechFPS/Playbook) (old links redirect). This release compares the playbook against ReviOS, AtlasOS and Privacy+ with one goal: everything in Windows keeps working, games get every gain that holds up, and less runs in the background.

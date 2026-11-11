@@ -18,10 +18,10 @@ AME Wizard can bake the ChamberTech Playbook into a Windows 11 ISO so it applies
 - The **first-boot user** — possibly someone else entirely, receiving a finished PC — sees the playbook's summary and watches it run. They do not get to edit what was embedded.
 
 1. In AME Wizard, choose **ISO Injection** and supply a Windows 11 ISO (build 26100, 26200, or 26300).
-2. Drag `Chamber.apbx` in when prompted, accept the terms, and pick your options and browser. Injection takes roughly 10–15 minutes, plus the browser download.
+2. Drag `Chamber.apbx` in when prompted, accept the terms, and pick your preset, options and browser. Injection takes roughly 10–15 minutes, plus the browser download.
 3. Write the ISO to a USB drive. **AME Wizard writes ISOs to USB itself**, so no separate tool is needed — pick the drive in AME and let it write. Ventoy and Rufus also work if you prefer them.
 4. The playbook applies during OOBE. Pick your region and account as normal while it runs.
-5. At the first sign-in, a **Driver Setup** page opens on its own: chipset driver first, restart, then GPU and network drivers. That is all the person who receives the PC sees - it doesn't mention Verify, undo, AME or the playbook. The page opens once per user, and the **Driver Setup** shortcut on the desktop brings it back. Verify, the support report and Restore stay in `C:\ChamberTech\PostInstall` for you or ChamberTech support, listed in a collapsed "For ChamberTech support" section at the bottom of the page.
+5. At the first sign-in, the **ChamberTech Hub** opens on its own: chipset driver first, restart, then GPU and network drivers, followed by what was set up, which options were chosen for this PC and how to check or undo them. The page opens once per user, and the **ChamberTech Hub** shortcut on the desktop brings it back. The check, the support report and undo are in **Start > ChamberTech**.
 
 Notes:
 

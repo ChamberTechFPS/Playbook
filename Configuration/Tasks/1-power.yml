@@ -1,6 +1,6 @@
 title: Power Plan
 actions:
-  - !status: {status: 'Step 1 of 8: Setting up the Chamber power plan'}
+  - !status: {status: 'Step 1 of 8: Setting up the Chamber power plan', option: 'preset-competitive'}
 
   # One script so the plan can follow the hardware: Ultimate Performance on
   # desktops, Balanced-based on dual-CCD Ryzen X3D (AMD's V-Cache driver needs
@@ -13,6 +13,9 @@ actions:
   # left in place. They are inactive and cost nothing, and keeping them means a
   # user can fall back or A/B against Balanced without powercfg -restoredefaultschemes.
   #
+  # Competitive preset only, like PowerThrottlingOff below: Daily Driver keeps
+  # the power plan Windows already has.
+  #
   # errorAction: Log - if no base scheme can be duplicated the script changes
   # nothing and exits 1; a stock power plan is not a reason to stop provisioning.
   - !cmd:
@@ -21,12 +24,14 @@ actions:
       command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Set-ChamberPowerPlan.ps1"'
       wait: true
       errorAction: Log
+      option: 'preset-competitive'
 
   - !registryValue:
       path: 'HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling'
       value: 'PowerThrottlingOff'
       type: REG_DWORD
       data: '1'
+      option: 'preset-competitive'
 
   # Retired in 1.3.0. Kept as deletes so an in-place upgrade from an earlier
   # Chamber cleans up after itself. Services\USB\DisableSelectiveSuspend is not

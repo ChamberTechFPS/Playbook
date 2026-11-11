@@ -1,7 +1,9 @@
 #Requires -Version 5.1
 param(
     [switch]$XboxOnly,
-    [switch]$ListOnly
+    [switch]$ListOnly,
+    # Daily Driver preset: keep the everyday apps and OneDrive.
+    [switch]$KeepEverydayApps
 )
 
 Set-StrictMode -Version Latest
@@ -43,24 +45,31 @@ function New-DebloatTarget {
     }
 }
 
+# Removed by both presets.
 $BalancedTargets = @(
-    New-DebloatTarget -DisplayName 'Outlook for Windows' -AppxNames @('Microsoft.OutlookForWindows', 'microsoft.windowscommunicationsapps')
     New-DebloatTarget -DisplayName 'Solitaire and casual games' -AppxNames @('Microsoft.MicrosoftSolitaireCollection')
-    New-DebloatTarget -DisplayName 'Microsoft Teams consumer app' -AppxNames @('MSTeams', 'MicrosoftTeams', 'Microsoft.MicrosoftTeams')
     New-DebloatTarget -DisplayName 'Clipchamp' -AppxNames @('Clipchamp.Clipchamp')
     New-DebloatTarget -DisplayName 'Microsoft Copilot app' -AppxNames @('Microsoft.Copilot', 'Microsoft.Windows.Ai.Copilot.Provider')
     New-DebloatTarget -DisplayName 'Widgets and web experience' -AppxNames @('MicrosoftWindows.Client.WebExperience', 'Microsoft.WidgetsPlatformRuntime')
-    New-DebloatTarget -DisplayName 'Phone Link' -AppxNames @('Microsoft.YourPhone')
     New-DebloatTarget -DisplayName 'Bing and MSN apps' -AppxNames @('Microsoft.BingNews', 'Microsoft.BingWeather', 'Microsoft.BingSearch', 'Microsoft.BingFinance', 'Microsoft.BingSports')
     New-DebloatTarget -DisplayName 'Feedback Hub and Get Help' -AppxNames @('Microsoft.WindowsFeedbackHub', 'Microsoft.GetHelp', 'Microsoft.Getstarted')
-    New-DebloatTarget -DisplayName 'Media apps' -AppxNames @('Microsoft.ZuneVideo', 'Microsoft.ZuneMusic', 'Microsoft.WindowsSoundRecorder')
-    New-DebloatTarget -DisplayName 'Family, People, and To Do' -AppxNames @('MicrosoftCorporationII.MicrosoftFamily', 'Microsoft.People', 'Microsoft.Todos')
     New-DebloatTarget -DisplayName 'Power Automate, Whiteboard, and Maps' -AppxNames @('Microsoft.PowerAutomateDesktop', 'Microsoft.Whiteboard', 'Microsoft.WindowsMaps')
     New-DebloatTarget -DisplayName 'Office hub and extra productivity apps' -AppxNames @('Microsoft.MicrosoftOfficeHub', 'Microsoft.MicrosoftPowerBIForWindows')
     New-DebloatTarget -DisplayName 'Spotify' -AppxNames @('SpotifyAB.SpotifyMusic')
     New-DebloatTarget -DisplayName 'Dev Home' -AppxNames @('Microsoft.Windows.DevHome', 'MicrosoftCorporationII.DevHome', 'Microsoft.DevHome')
     New-DebloatTarget -DisplayName 'LinkedIn and Skype' -AppxNames @('7EE7776C.LinkedInforWindows', 'Microsoft.LinkedIn', 'Microsoft.SkypeApp')
     New-DebloatTarget -DisplayName 'Cortana and Mixed Reality Portal' -AppxNames @('Microsoft.549981C3F5F10', 'Microsoft.MixedReality.Portal')
+)
+
+# Removed by the Competitive preset only; -KeepEverydayApps (Daily Driver) skips
+# these and OneDrive. Keep this array between the other two:
+# tools/generate_verification_manifest.py buckets the package names by position.
+$EverydayTargets = @(
+    New-DebloatTarget -DisplayName 'Outlook for Windows' -AppxNames @('Microsoft.OutlookForWindows', 'microsoft.windowscommunicationsapps')
+    New-DebloatTarget -DisplayName 'Microsoft Teams consumer app' -AppxNames @('MSTeams', 'MicrosoftTeams', 'Microsoft.MicrosoftTeams')
+    New-DebloatTarget -DisplayName 'Phone Link' -AppxNames @('Microsoft.YourPhone')
+    New-DebloatTarget -DisplayName 'Media apps' -AppxNames @('Microsoft.ZuneVideo', 'Microsoft.ZuneMusic', 'Microsoft.WindowsSoundRecorder')
+    New-DebloatTarget -DisplayName 'Family, People, and To Do' -AppxNames @('MicrosoftCorporationII.MicrosoftFamily', 'Microsoft.People', 'Microsoft.Todos')
     New-DebloatTarget -DisplayName 'Sticky Notes' -AppxNames @('Microsoft.MicrosoftStickyNotes')
     New-DebloatTarget -DisplayName 'Alarms and Clock' -AppxNames @('Microsoft.WindowsAlarms')
     New-DebloatTarget -DisplayName 'Quick Assist' -AppxNames @('MicrosoftCorporationII.QuickAssist')
@@ -85,8 +94,13 @@ $PreservedByDefault = @(
 
 function Show-DebloatList {
     Write-Host ''
-    Write-Host 'Balanced bloat removal targets:' -ForegroundColor Cyan
+    Write-Host 'Balanced bloat removal targets (both presets):' -ForegroundColor Cyan
     foreach ($target in $BalancedTargets) {
+        Write-Host "  - $($target.DisplayName)" -ForegroundColor White
+    }
+    Write-Host ''
+    Write-Host 'Everyday apps, removed by the Competitive preset only (kept with -KeepEverydayApps):' -ForegroundColor Cyan
+    foreach ($target in $EverydayTargets) {
         Write-Host "  - $($target.DisplayName)" -ForegroundColor White
     }
     Write-Host '  - OneDrive (win32 uninstall)' -ForegroundColor White
@@ -218,7 +232,7 @@ if ($ListOnly) {
     return
 }
 
-$targets = if ($XboxOnly) { $XboxTargets } else { $BalancedTargets }
+$targets = if ($XboxOnly) { $XboxTargets } elseif ($KeepEverydayApps) { $BalancedTargets } else { $BalancedTargets + $EverydayTargets }
 $scopeLabel = if ($XboxOnly) { 'Xbox optional cleanup' } else { 'balanced inbox bloat cleanup' }
 
 Write-DebloatLog "Starting Chamber $scopeLabel."
@@ -233,7 +247,12 @@ foreach ($target in $targets) {
 }
 
 if (-not $XboxOnly) {
-    Remove-OneDrive
+    if ($KeepEverydayApps) {
+        $kept = @($EverydayTargets | ForEach-Object { $_.DisplayName }) -join '; '
+        Write-DebloatLog "Kept for the Daily Driver preset: $kept; OneDrive."
+    } else {
+        Remove-OneDrive
+    }
 }
 
 Write-DebloatLog "Finished Chamber $scopeLabel."

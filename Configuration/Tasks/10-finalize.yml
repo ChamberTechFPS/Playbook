@@ -97,6 +97,22 @@ actions:
   - !cmd:
       exeDir: true
       runas: currentUserElevated
+      command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Write-ChamberReceipt.ps1" -AddOption preset-competitive'
+      option: 'preset-competitive'
+      wait: true
+      errorAction: Log
+
+  - !cmd:
+      exeDir: true
+      runas: currentUserElevated
+      command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Write-ChamberReceipt.ps1" -AddOption preset-daily'
+      option: 'preset-daily'
+      wait: true
+      errorAction: Log
+
+  - !cmd:
+      exeDir: true
+      runas: currentUserElevated
       command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Write-ChamberReceipt.ps1" -AddOption disable-vbs'
       option: 'disable-vbs'
       wait: true

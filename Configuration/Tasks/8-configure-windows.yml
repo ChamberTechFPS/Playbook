@@ -2,23 +2,29 @@ title: Configure Windows
 actions:
   - !status: {status: 'Step 7 of 8: Cleaning up the taskbar'}
 
+  # Left-aligned taskbar, no Task View button, no search box: Competitive preset
+  # only. Widgets, Chat and Copilot buttons come off for both presets.
+
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
       value: 'TaskbarAl'
       type: REG_DWORD
       data: '0'
+      option: 'preset-competitive'
 
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
       value: 'ShowTaskViewButton'
       type: REG_DWORD
       data: '0'
+      option: 'preset-competitive'
 
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Search'
       value: 'SearchboxTaskbarMode'
       type: REG_DWORD
       data: '0'
+      option: 'preset-competitive'
 
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
@@ -29,6 +35,12 @@ actions:
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
       value: 'TaskbarMn'
+      type: REG_DWORD
+      data: '0'
+
+  - !registryValue:
+      path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+      value: 'ShowCopilotButton'
       type: REG_DWORD
       data: '0'
 
@@ -58,36 +70,41 @@ actions:
       option: 'oled-safety'
       oobe: false
 
-  - !status: {status: 'Step 7 of 8: Setting up File Explorer'}
+  - !status: {status: 'Step 7 of 8: Setting up File Explorer', option: 'preset-competitive'}
 
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
       value: 'HideFileExt'
       type: REG_DWORD
       data: '0'
+      option: 'preset-competitive'
 
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
       value: 'Hidden'
       type: REG_DWORD
       data: '1'
+      option: 'preset-competitive'
 
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
       value: 'LaunchTo'
       type: REG_DWORD
       data: '1'
+      option: 'preset-competitive'
 
-  - !status: {status: 'Step 7 of 8: Restoring the classic right-click menu'}
+  - !status: {status: 'Step 7 of 8: Restoring the classic right-click menu', option: 'preset-competitive'}
 
   # oobe: false - during an injected OOBE `currentUserElevated` is SYSTEM, so
   # this would write SYSTEM's HKCU. Complete-ChamberSetup.ps1 -Mode User sets
-  # the same key at each user's first sign-in instead.
+  # the same key at each user's first sign-in instead, when the receipt records
+  # the Competitive preset.
   - !cmd:
       runas: currentUserElevated
       command: 'reg.exe add "HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" /ve /f'
       wait: true
       errorAction: Log
+      option: 'preset-competitive'
       oobe: false
 
   - !registryValue:
@@ -95,6 +112,7 @@ actions:
       value: 'NoLockScreen'
       type: REG_DWORD
       data: '1'
+      option: 'preset-competitive'
 
   - !status: {status: 'Step 7 of 8: Turning off accessibility shortcut pop-ups'}
 
@@ -116,19 +134,21 @@ actions:
       type: REG_SZ
       data: '122'
 
-  - !status: {status: 'Step 7 of 8: Turning on dark mode'}
+  - !status: {status: 'Step 7 of 8: Turning on dark mode', option: 'preset-competitive'}
 
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
       value: 'AppsUseLightTheme'
       type: REG_DWORD
       data: '0'
+      option: 'preset-competitive'
 
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
       value: 'SystemUsesLightTheme'
       type: REG_DWORD
       data: '0'
+      option: 'preset-competitive'
 
   # Transparency (the acrylic/Mica blur behind menus, the taskbar, and Settings)
   # is DWM compositor work on every redraw of those surfaces. Off by default: it
@@ -140,18 +160,14 @@ actions:
       value: 'EnableTransparency'
       type: REG_DWORD
       data: '0'
+      option: 'preset-competitive'
 
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
       value: 'SnapAssist'
       type: REG_DWORD
       data: '0'
-
-  - !registryValue:
-      path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
-      value: 'ShowCopilotButton'
-      type: REG_DWORD
-      data: '0'
+      option: 'preset-competitive'
 
   - !status: {status: 'Step 7 of 8: Gaming quality-of-life settings'}
 

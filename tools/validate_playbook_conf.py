@@ -26,10 +26,12 @@ machine somebody has already booted.
   - !powerShell is never staged to injection
   - main.yml opens with the ARM64 guard, ungated, halting before any phase
   - progress text is "Step N of M: ..." and never counts backwards
-  - the security trade-off page is the last feature page
+  - the preset page is the first feature page, a required radio page with a
+    default; the security trade-off page is the last
+  - every RadioImagePage tile has its Images/<FileName>.png and a legal gradient
   - the deployment receipt's version literal matches <Version>
-  - the welcome page <ProgressText> promises ships, is self-contained, and is
-    scheduled machine-wide by Install-PostInstallCompanion.ps1
+  - the welcome page <ProgressText> promises ships, loads nothing remote, and
+    is scheduled machine-wide by Install-PostInstallCompanion.ps1
 
 Exits non-zero and prints every problem found.
 """
@@ -77,6 +79,24 @@ PROP_RE = re.compile(r"^(\w+):\s*(.*)$")
 # the vendor itself controls - not a mirror, not a shortener, not a CDN whose
 # namespace someone else can write to (NFR-003).
 VENDOR_HOSTS = {"dl.google.com", "github.com", "brave.com"}
+
+# RadioImagePage: AME only checks the length (7) and rejects pure black/white;
+# Chamber requires real hex so a typo fails here, not as a blank tile.
+GRADIENT_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+PRESET_OPTIONS = {"preset-competitive", "preset-daily"}
+# AME's docs ask for 50-85 chars. Only the upper bound is enforced, and only on
+# RadioImagePage, so pages that predate the rule do not start failing.
+PAGE_DESC_MAX = 85
+
+# Anything Welcome.html would fetch from the network when it opens: http://
+# in any src/href, or a remote (http, https or protocol-relative) src/href on
+# a tag that loads on open. A plain <a href="https://..."> is a link the user
+# chooses to click and stays allowed, as do relative paths (../receipt.js).
+REMOTE_RESOURCE_RE = re.compile(
+    r"""(?:src|href)\s*=\s*["']?\s*http://"""
+    r"""|<(?:script|link|img|iframe)\b[^>]*?\b(?:src|href)\s*=\s*["']?\s*(?:https?:)?//""",
+    re.I,
+)
 
 # $ChamberVersion in Executables/Write-ChamberReceipt.ps1.
 RECEIPT_VERSION_RE = re.compile(r"\$ChamberVersion\s*=\s*'([^']+)'")
@@ -456,10 +476,12 @@ def check_welcome_page(root, errors):
         )
         return
     html = page.read_text(encoding="utf-8")
-    if re.search(r"""(?:src|href)=["']http://|<script[^>]+src=|<link[^>]+stylesheet""", html, re.I):
+    remote = REMOTE_RESOURCE_RE.search(html)
+    if remote:
         errors.append(
-            "PostInstall/Welcome.html loads external resources or uses http://. "
-            "It opens at first sign-in, possibly offline: keep it self-contained."
+            f"PostInstall/Welcome.html loads a remote resource or uses http:// "
+            f"({remote.group(0)[:80]!r}). It opens at first sign-in, possibly "
+            "offline: scripts, styles and images must be local, relative paths."
         )
     script = REPO / "Executables" / "Install-PostInstallCompanion.ps1"
     body = script.read_text(encoding="utf-8") if script.is_file() else ""
@@ -645,6 +667,36 @@ def check_feature_pages(root, errors, supports_iso):
             "the last page."
         )
 
+    # The preset decides how much of Chamber runs, so it is the first thing
+    # asked - and it must always resolve to a choice, including at injection.
+    preset = [
+        i for i, p in enumerate(page_list)
+        if PRESET_OPTIONS & {(o.findtext("Name") or "").strip() for o in p.findall("Options/*")}
+    ]
+    missing = PRESET_OPTIONS - set(all_names)
+    if missing:
+        errors.append(
+            f"FeaturePages: preset option(s) {sorted(missing)} are missing. 2.0's "
+            "task YAML branches on preset-competitive / preset-daily."
+        )
+    elif len(preset) != 1:
+        errors.append("FeaturePages: both preset options must be on the same page.")
+    else:
+        page = page_list[preset[0]]
+        if preset[0] != 0:
+            errors.append("FeaturePages: the preset page must be the first page.")
+        if page.tag not in ("RadioPage", "RadioImagePage"):
+            errors.append(
+                f"FeaturePages: the preset page is a <{page.tag}>. Presets are "
+                "mutually exclusive, so it must be a RadioPage or RadioImagePage."
+            )
+        if (page.get("IsRequired") or "").lower() != "true":
+            errors.append(
+                'FeaturePages: the preset page needs IsRequired="true", so a run '
+                "can never start with no preset selected."
+            )
+        # A missing DefaultOption is reported by the radio-page check below.
+
     for page in pages:
         opts = page.findall("Options/*")
         names = [(o.findtext("Name") or "").strip() for o in opts]
@@ -668,6 +720,46 @@ def check_feature_pages(root, errors, supports_iso):
 
         if len(set(names)) != len(names):
             errors.append(f"{label}: duplicate option names {names}.")
+
+        if page.tag == "RadioImagePage":
+            desc = page.get("Description") or ""
+            if not desc.strip():
+                errors.append(f"{page.tag}: Description is required.")
+            elif len(desc) > PAGE_DESC_MAX:
+                errors.append(
+                    f"{label}: Description is {len(desc)} chars; AME's docs cap "
+                    f"it at {PAGE_DESC_MAX}."
+                )
+            for opt in opts:
+                if (opt.get("None") or "").lower() == "true":
+                    continue
+                name = (opt.findtext("Name") or "").strip()
+                file_name = (opt.findtext("FileName") or "").strip()
+                if not file_name:
+                    errors.append(f"{label}: option {name!r} has no <FileName>.")
+                elif not (REPO / "Images" / f"{file_name}.png").is_file():
+                    errors.append(
+                        f"{label}: option {name!r} needs Images/{file_name}.png, "
+                        "which does not exist. <FileName> is written without .png."
+                    )
+                top = (opt.findtext("GradientTopColor") or "").strip()
+                bottom = (opt.findtext("GradientBottomColor") or "").strip()
+                for which, colour in (("GradientTopColor", top), ("GradientBottomColor", bottom)):
+                    if not GRADIENT_RE.match(colour):
+                        errors.append(
+                            f"{label}: option {name!r} {which} {colour!r} is not "
+                            "#RRGGBB."
+                        )
+                    elif colour.upper() in ("#FFFFFF", "#000000"):
+                        errors.append(
+                            f"{label}: option {name!r} {which} is {colour}; AME "
+                            "rejects pure black or white."
+                        )
+                if top and top.upper() == bottom.upper():
+                    errors.append(
+                        f"{label}: option {name!r} has the same top and bottom "
+                        "gradient colour; AME requires them to differ."
+                    )
 
         if page.tag not in ("RadioPage", "RadioImagePage"):
             continue

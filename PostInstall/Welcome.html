@@ -3,161 +3,706 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Driver Setup</title>
+<title>ChamberTech Hub</title>
 <style>
 :root {
-  color-scheme: light dark;
-  --bg: #f6f4f9;
-  --surface: #ffffff;
-  --border: #ddd6e6;
-  --fg: #15121a;
-  --muted: #4a4553;
-  --accent: #7a3fb5;
-  --accent-fill: #bb8be5;
-  --on-accent: #121212;
-  --code-bg: #ece7f3;
-  --font: Inter, "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
-  --mono: Consolas, "Cascadia Mono", "Courier New", monospace;
+  color-scheme: dark light;
+  --bg: #111115;
+  --card: #1B1B22;
+  --border: #353541;
+  --fg: #F4F4F7;
+  --muted: #B7B7C5;
+  --accent: #A78BFA;
+  --on-accent: #16161C;
+  --ok: #4ADE80;
+  --warn: #FBBF24;
+  --bad: #F87171;
+  --code-bg: #26262F;
+  --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
 }
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: light) {
   :root {
-    --bg: #121212;
-    --surface: #1b1b1d;
-    --border: #2e2e33;
-    --fg: #ffffff;
-    --muted: #c4c1ca;
-    --accent: #bb8be5;
-    --accent-fill: #bb8be5;
-    --on-accent: #121212;
-    --code-bg: #26262b;
+    --bg: #F6F6FA;
+    --card: #FFFFFF;
+    --border: #D9D9E3;
+    --fg: #20202A;
+    --muted: #55556A;
+    --accent: #6D28D9;
+    --on-accent: #FFFFFF;
+    --ok: #15803D;
+    --warn: #B45309;
+    --bad: #B91C1C;
+    --code-bg: #ECECF3;
   }
 }
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; animation: none !important; }
+}
 body {
   margin: 0;
   background: var(--bg);
   color: var(--muted);
   font-family: var(--font);
-  font-size: 17px;
-  line-height: 1.6;
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-wrap: break-word;
 }
-main { max-width: 820px; margin: 0 auto; padding: 48px 16px 32px; }
-h1, h2, h3 { color: var(--fg); font-weight: 700; line-height: 1.2; margin: 0; }
-h1 { font-size: clamp(2rem, 6vw, 2.75rem); }
-h2 { font-size: 1.5rem; margin: 48px 0 16px; }
-h3 { font-size: 1.2rem; }
-.lead { font-size: 1.15rem; margin: 16px 0 0; }
-.mark { color: var(--accent); }
-ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 0; display: grid; gap: 16px; }
+main { max-width: 880px; margin: 0 auto; padding: 32px 16px 48px; }
+h1, h2, h3 { color: var(--fg); line-height: 1.25; margin: 0; font-weight: 600; }
+h1 { font-size: clamp(1.75rem, 5vw, 2.25rem); }
+h2 { font-size: 1.35rem; margin: 48px 0 8px; }
+h3 { font-size: 1.05rem; }
+p { margin: 8px 0 0; }
+strong { color: var(--fg); font-weight: 600; }
+a { color: var(--accent); }
+a:focus-visible, summary:focus-visible, .btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px;
+}
+code {
+  font-family: var(--mono); font-size: .88em;
+  background: var(--code-bg); color: var(--fg);
+  padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere;
+}
+ul { margin: 8px 0 0; padding-left: 20px; }
+li + li { margin-top: 4px; }
+.brand { color: var(--accent); font-weight: 600; font-size: .9rem; letter-spacing: .02em; margin: 0 0 8px; }
+.intro { margin: 0 0 16px; }
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px 24px 24px; margin-top: 16px;
+}
+.card > :first-child { margin-top: 8px; }
+.banner {
+  border: 1px dashed var(--warn); border-radius: 10px; padding: 8px 16px;
+  margin-bottom: 24px; color: var(--fg);
+}
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin: 16px 0 0; }
+.facts div { min-width: 0; }
+.facts dt { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
+.facts dd { margin: 0; color: var(--fg); font-weight: 600; }
+.next { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+nav ul { list-style: none; padding: 0; margin: 24px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+nav li + li { margin: 0; }
+nav a {
+  display: inline-block; padding: 4px 12px; border: 1px solid var(--border);
+  border-radius: 6px; text-decoration: none; color: var(--muted); font-size: .9rem;
+}
+nav a:hover { color: var(--fg); border-color: var(--accent); }
+
+/* Status is always a shape plus words; colour only reinforces it. */
+.st { display: inline-flex; align-items: baseline; gap: 8px; color: var(--fg); font-weight: 600; }
+.st::before {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; font-size: 13px; font-weight: 700; line-height: 1;
+  border: 2px solid currentColor; align-self: center;
+}
+.st.ok::before   { content: "\2713"; color: var(--ok); border-radius: 50%; }
+.st.warn::before { content: "!"; color: var(--warn); border-radius: 4px; transform: rotate(0deg); }
+.st.bad::before  { content: "\00D7"; color: var(--bad); border-radius: 0; }
+.st.none::before { content: "?"; color: var(--muted); border-radius: 50%; border-style: dashed; }
+
+ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 16px 0 0; display: grid; gap: 16px; }
 ol.steps > li {
-  counter-reset: none;
-  counter-increment: s;
-  position: relative;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px 20px 20px 72px;
+  counter-increment: s; position: relative; margin: 0;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px 24px 24px 72px;
 }
 ol.steps > li::before {
-  content: counter(s);
-  position: absolute; left: 20px; top: 20px;
-  width: 36px; height: 36px; border-radius: 50%;
-  background: var(--accent-fill); color: var(--on-accent);
-  font-weight: 700; font-size: 1.1rem;
+  content: counter(s); position: absolute; left: 24px; top: 16px;
+  width: 32px; height: 32px; border-radius: 50%;
+  border: 2px solid var(--accent); color: var(--accent); font-weight: 700;
   display: flex; align-items: center; justify-content: center;
 }
-ol.steps p { margin: 8px 0 0; }
-.links { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
-a.btn {
-  display: inline-block; padding: 8px 16px; border-radius: 8px;
-  border: 1px solid var(--accent); color: var(--accent);
+.links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.btn {
+  display: inline-block; padding: 8px 16px; border-radius: 6px;
+  background: var(--accent); color: var(--on-accent);
   font-weight: 600; text-decoration: none;
 }
-a.btn:hover, a.btn:focus-visible { background: var(--accent-fill); color: var(--on-accent); }
-a { color: var(--accent); }
-.why { font-size: .95rem; }
-.box {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 12px; padding: 20px;
-}
-.box p { margin: 0 0 12px; }
-.box p:last-child { margin: 0; }
-code {
-  font-family: var(--mono); font-size: .92em;
-  background: var(--code-bg); color: var(--fg);
-  padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere;
-}
-ul { padding-left: 20px; margin: 0; }
-li + li { margin-top: 8px; }
-strong { color: var(--fg); }
-.done { color: var(--fg); font-weight: 600; margin: 24px 0 0; }
-details.support { margin-top: 40px; font-size: .9rem; }
-details.support summary { cursor: pointer; color: var(--muted); }
-details.support[open] summary { margin-bottom: 8px; }
-footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border); font-size: .9rem; }
+.btn:hover { filter: brightness(1.1); }
+.small { font-size: .9rem; }
+
+.counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-top: 16px; }
+.counts div { min-width: 0; }
+.counts b { display: block; color: var(--fg); font-size: 1.5rem; font-weight: 600; }
+.list { list-style: none; padding: 0; margin: 16px 0 0; }
+.list > li { margin: 0; padding: 16px 0; border-top: 1px solid var(--border); }
+.list > li:last-child { padding-bottom: 0; }
+details { margin-top: 16px; }
+summary { cursor: pointer; color: var(--fg); }
+details .list { margin-top: 8px; }
+details .list > li { padding: 8px 0; font-size: .9rem; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 16px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.grid2 .card { margin-top: 0; }
+.muted-card { background: transparent; }
+.service { margin-top: 32px; background: transparent; border-style: dashed; }
+footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); font-size: .9rem; }
 @media (max-width: 480px) {
-  body { font-size: 16px; }
-  ol.steps > li { padding: 68px 16px 16px; }
+  .card { padding: 8px 16px 16px; }
+  ol.steps > li { padding: 56px 16px 16px; }
+  ol.steps > li::before { left: 16px; }
 }
 </style>
 </head>
 <body>
 <main>
+  <div id="demo-banner" class="banner" hidden><strong>Sample data.</strong> This is a preview. Nothing on this page describes this PC.</div>
+
   <header>
-    <h1>Your PC is <span class="mark">ready.</span></h1>
-    <p class="lead">Windows is set up for gaming. All that's left is a few minutes of drivers.</p>
+    <p class="brand">ChamberTech Hub</p>
+    <h1 id="headline">Welcome to your ChamberTech Hub.</h1>
+    <p id="lead">Setup details are not recorded on this PC. That usually means it was set up with an older version of the playbook. Everything below still applies.</p>
+    <div class="card">
+      <dl class="facts" id="facts">
+        <div><dt>Preset</dt><dd>Not recorded</dd></div>
+      </dl>
+      <p class="next" id="next"><strong>What to do next:</strong> install your drivers below, restart, then run <strong>Check my PC</strong> from the Start menu.</p>
+    </div>
+    <nav aria-label="On this page">
+      <ul>
+        <li><a href="#finish">Finish setup</a></li>
+        <li><a href="#check">Check my PC</a></li>
+        <li><a href="#anticheat">Anti-cheat</a></li>
+        <li><a href="#choices">Your choices</a></li>
+        <li><a href="#changed">What changed</a></li>
+        <li><a href="#undo">Undo</a></li>
+        <li><a href="#help">Help</a></li>
+      </ul>
+    </nav>
   </header>
 
-  <h2>Your next steps</h2>
-  <ol class="steps">
-    <li>
-      <h3>Chipset driver first, then restart</h3>
-      <p>AMD: pick <strong>Chipsets</strong> on the page. Intel: let the support tool detect your PC.</p>
-      <div class="links">
-        <a class="btn" href="https://www.amd.com/en/support/download/drivers.html" target="_blank" rel="noopener">AMD chipset</a>
-        <a class="btn" href="https://www.intel.com/content/www/us/en/support/detect.html" target="_blank" rel="noopener">Intel detect tool</a>
-      </div>
-      <p class="why">Why: it controls CPU power management and core scheduling. This matters most on X3D and dual-CCD CPUs.</p>
-    </li>
-    <li>
-      <h3>Graphics driver</h3>
-      <p>Install the one for your card. For NVIDIA, <a href="https://www.techpowerup.com/nvcleanstall/" target="_blank" rel="noopener">NVCleanstall</a> gives you a lean install.</p>
-      <div class="links">
-        <a class="btn" href="https://www.nvidia.com/en-us/geforce/drivers/" target="_blank" rel="noopener">NVIDIA</a>
-        <a class="btn" href="https://www.amd.com/en/support/download/drivers.html" target="_blank" rel="noopener">AMD Radeon</a>
-      </div>
-      <p class="why">Optional, NVIDIA only: <code>C:\ChamberTech\PostInstall\Drivers\NVIDIA\Nvidia Settings</code> has Import <code>.bat</code> files. They apply ChamberTech's recommended NVIDIA settings.</p>
-    </li>
-    <li>
-      <h3>Network driver, only if your internet is missing or slow</h3>
-      <p>Not sure which you have? Try Intel first, then Realtek.</p>
-      <div class="links">
-        <a class="btn" href="https://www.intel.com/content/www/us/en/support/detect.html" target="_blank" rel="noopener">Intel</a>
-        <a class="btn" href="https://www.realtek.com/Download/List?cate_id=584" target="_blank" rel="noopener">Realtek</a>
-      </div>
-    </li>
-  </ol>
-  <p class="done">That's it. Restart once more after the graphics driver and you're done.</p>
+  <section id="finish" aria-labelledby="h-finish">
+    <h2 id="h-finish">Finish setup</h2>
+    <p class="intro">Three drivers, in this order. It takes a few minutes.</p>
+    <ol class="steps">
+      <li>
+        <h3>Chipset driver first, then restart</h3>
+        <p>AMD: pick <strong>Chipsets</strong> on the page. Intel: let the support tool detect your PC.</p>
+        <div class="links">
+          <a class="btn" href="https://www.amd.com/en/support/download/drivers.html" target="_blank" rel="noopener">AMD chipset</a>
+          <a class="btn" href="https://www.intel.com/content/www/us/en/support/detect.html" target="_blank" rel="noopener">Intel detect tool</a>
+        </div>
+        <p class="small">Why: it controls CPU power management and core scheduling. This matters most on X3D and dual-CCD CPUs.</p>
+      </li>
+      <li>
+        <h3>Graphics driver</h3>
+        <p>Install the one for your card. For NVIDIA, <a href="https://www.techpowerup.com/nvcleanstall/" target="_blank" rel="noopener">NVCleanstall</a> gives you a lean install. Restart once more when it finishes.</p>
+        <div class="links">
+          <a class="btn" href="https://www.nvidia.com/en-us/geforce/drivers/" target="_blank" rel="noopener">NVIDIA</a>
+          <a class="btn" href="https://www.amd.com/en/support/download/drivers.html" target="_blank" rel="noopener">AMD Radeon</a>
+        </div>
+        <p class="small">Optional, NVIDIA only: <code>C:\ChamberTech\PostInstall\Drivers\NVIDIA\Nvidia Settings</code> has Import <code>.bat</code> files. They apply the NVIDIA settings I recommend.</p>
+      </li>
+      <li>
+        <h3>Network driver, only if your internet is missing or slow</h3>
+        <p>Not sure which you have? Try Intel first, then Realtek.</p>
+        <div class="links">
+          <a class="btn" href="https://www.intel.com/content/www/us/en/support/detect.html" target="_blank" rel="noopener">Intel</a>
+          <a class="btn" href="https://www.realtek.com/Download/List?cate_id=584" target="_blank" rel="noopener">Realtek</a>
+        </div>
+      </li>
+    </ol>
+  </section>
 
-  <h2>Good to know</h2>
-  <ul>
-    <li>Secure Boot and TPM stay on. Anti-cheat like Vanguard, EAC and BattlEye needs them.</li>
-    <li>If Chrome or Brave was picked during setup, it's already installed. Microsoft Edge stays available either way.</li>
-    <li>This page won't open by itself again. The <strong>Driver Setup</strong> icon on your desktop brings it back.</li>
-    <li>Something not working? Contact ChamberTech.</li>
-  </ul>
+  <section id="check" aria-labelledby="h-check">
+    <h2 id="h-check">Check my PC</h2>
+    <p class="intro">The check is read-only. It confirms that settings are applied. It does not measure FPS, and I won't claim a number I haven't measured on your PC.</p>
+    <div class="card" id="check-body">
+      <p><span class="st none">No check has run yet</span></p>
+      <p>Open <strong>Start menu &gt; ChamberTech &gt; Check my PC</strong>. Windows asks for permission once, the check runs for under a minute, and this page reopens with the results. Do it after the drivers are in.</p>
+    </div>
+  </section>
 
-  <details class="support">
-    <summary>For ChamberTech support</summary>
-    <p>Support tools are in <code>C:\ChamberTech\PostInstall</code>. Right-click <code>START-HERE.bat</code> and choose <strong>Run as administrator</strong>:</p>
-    <ul>
-      <li><strong>[1]</strong> checks every setting. <strong>[2]</strong> also saves a <code>ChamberReport</code> zip on the Desktop to send to support.</li>
-      <li><strong>[5]</strong> previews an undo. <strong>[6]</strong> undoes the setup.</li>
-    </ul>
-    <p>Setup record: <code>C:\ChamberTech\deployment-receipt.json</code></p>
-  </details>
+  <section id="anticheat" aria-labelledby="h-anticheat">
+    <h2 id="h-anticheat">Anti-cheat readiness</h2>
+    <p class="intro">What each anti-cheat asks of Windows, and whether this PC meets it right now. I read these requirements on <span style="white-space:nowrap">2026-11-10</span>. Games change them, and the publisher's page wins over this one.</p>
+    <div class="card" id="ac-pc">
+      <p>Run <strong>Check my PC</strong> to see this PC's status. The requirements are listed below either way.</p>
+    </div>
+    <div class="card">
+      <ul class="list" id="ac-list">
+        <li><h3>Riot Vanguard (Valorant)</h3><p>Needs TPM 2.0 and Secure Boot. Riot can also require Memory Integrity on restricted accounts.</p></li>
+        <li><h3>Battlefield 6 (Javelin)</h3><p>Needs TPM 2.0 and Secure Boot turned on, and a PC capable of VBS and Memory Integrity.</p></li>
+        <li><h3>Call of Duty (Ricochet)</h3><p>Needs TPM 2.0 and Secure Boot.</p></li>
+        <li><h3>FACEIT</h3><p>Needs TPM 2.0. Secure Boot and VBS requirements are rolling out.</p></li>
+        <li><h3>Easy Anti-Cheat and BattlEye</h3><p>Nothing beyond a working Windows.</p></li>
+      </ul>
+    </div>
+    <p class="small">"Meets" here means the PC meets the published requirements I checked. It is not a certification, and it says nothing about a specific account.</p>
+  </section>
+
+  <section id="choices" aria-labelledby="h-choices">
+    <h2 id="h-choices">Your choices</h2>
+    <p class="intro">Every option picked at setup, what it costs you, and how to reverse just that one.</p>
+    <div id="choices-body">
+      <div class="card"><p>The options picked at setup are not recorded on this PC. <strong>Check my PC</strong> still shows what is applied, and <a href="#undo">Undo</a> still works.</p></div>
+    </div>
+  </section>
+
+  <section id="changed" aria-labelledby="h-changed">
+    <h2 id="h-changed">What changed</h2>
+    <p class="intro" id="changed-intro">The short version. Older versions of the playbook applied what is now called the Competitive preset, so that is what is described here.</p>
+    <div class="grid2" id="changed-body"></div>
+    <p><a href="https://github.com/ChamberTechFPS/Playbook/blob/main/docs/HOW-IT-WORKS.md" target="_blank" rel="noopener">The full list of every change, and why</a></p>
+  </section>
+
+  <section id="undo" aria-labelledby="h-undo">
+    <h2 id="h-undo">Undo</h2>
+    <div class="card">
+      <p>Open <strong>Start menu &gt; ChamberTech &gt; ChamberTech Tools</strong>.</p>
+      <ul>
+        <li><strong>Preview undo</strong> shows what would change and changes nothing. Start there.</li>
+        <li><strong>Undo</strong> puts the settings back.</li>
+      </ul>
+      <p>Before the playbook changed anything, it saved a snapshot of the original settings, and Undo restores from that. On a normal run it also made a Windows restore point. A USB install has no restore point, because a fresh install has nothing to roll back to.</p>
+      <p>Removed apps are not reinstalled automatically. They come back from the Microsoft Store, which I leave in place.</p>
+      <p><strong>Switching presets:</strong> run Undo first, then run the playbook again and pick the other preset.</p>
+    </div>
+  </section>
+
+  <section id="help" aria-labelledby="h-help">
+    <h2 id="h-help">Help</h2>
+    <div class="card">
+      <p>Help is free. Ask in <a href="https://discord.gg/TG4djSaZ2w" target="_blank" rel="noopener">my Discord</a>.</p>
+      <p>It goes faster with a support report: <strong>Start menu &gt; ChamberTech &gt; ChamberTech Tools</strong>, option <strong>2</strong>. That saves a <code>ChamberReport</code> zip on your Desktop to attach. Have a look inside before you send it. It lists settings and hardware, not your files.</p>
+      <p class="small">This page is a file on your PC. It loads nothing from the internet and runs nothing in the background. The desktop icon and Start menu entry bring it back.</p>
+    </div>
+    <div class="card service">
+      <p>Want it tuned for your exact hardware and games? I tune PCs by hand at <a href="https://chambertech.net" target="_blank" rel="noopener">chambertech.net</a>.</p>
+    </div>
+  </section>
 
   <footer>ChamberTech</footer>
 </main>
+
+<script>
+(function () {
+  'use strict';
+
+  // Data files live one folder above this page (C:\ChamberTech) and are loaded
+  // at runtime, further down, so a missing one costs nothing. Either can be
+  // absent. Everything from them goes through textContent, never markup.
+
+  var EVERYDAY = 'Outlook, Teams, Phone Link, OneDrive, Sticky Notes, Clock, Quick Assist, To Do and Media Player';
+  var PRESETS = {
+    'preset-competitive': {
+      name: 'Competitive',
+      what: 'My full setup: the ChamberTech power plan, animations and transparency off, my taskbar, Explorer and dark-mode look, and everyday apps removed (' + EVERYDAY + ').'
+    },
+    'preset-daily': {
+      name: 'Daily Driver',
+      what: 'The same gaming, privacy and telemetry baseline, but Windows keeps its own look, power plan and sleep, and you keep ' + EVERYDAY + '.'
+    }
+  };
+
+  // The optional choices, in the order the installer asks them.
+  var OPTIONS = [
+    { id: 'remove-xbox', title: 'Xbox apps and services removed',
+      cost: 'Game Pass and Xbox sign-in inside games do not work, and the service Xbox controllers use for updates is off.',
+      undo: 'Install the Xbox app and Gaming Services from the Microsoft Store. The Xbox services were also set to disabled; if sign-in still fails, use ChamberTech Tools > Undo > "Undo, including HAGS and Xbox".',
+      off: 'Xbox apps and services' },
+    { id: 'disable-gamebar', title: 'Game Bar overlay and recording off',
+      cost: 'Win+G and background recording do nothing. Use your graphics card\'s recorder instead. Game Mode is not affected.',
+      undo: 'Settings > Gaming > Game Bar turns the overlay back on. Recording is turned off by a policy, so if Settings > Gaming > Captures is greyed out, use Undo in ChamberTech Tools.',
+      off: 'Game Bar overlay and recording' },
+    { id: 'oled-safety', title: 'OLED burn-in protection on',
+      cost: 'The display turns off after 5 idle minutes and the taskbar hides itself.',
+      undo: 'Settings > System > Power > Screen, sleep & hibernate timeouts for the display. Settings > Personalization > Taskbar > Taskbar behaviors > untick "Automatically hide the taskbar".',
+      off: 'OLED burn-in protection' },
+    { id: 'disable-bitlocker', title: 'Drive encryption (BitLocker) off',
+      cost: 'No recovery-key prompt after a BIOS update or TPM reset. The drive is readable by anyone who takes it out of the PC. No anti-cheat needs an encrypted drive.',
+      undo: 'Settings > Privacy & security > Device encryption (BitLocker Drive Encryption on Windows Pro). Save the recovery key somewhere you will find it.',
+      off: 'Turning off drive encryption' },
+    { id: 'disable-vbs', title: 'VBS and Memory Integrity off',
+      cost: 'Can help in CPU-limited games; how much depends on your hardware and I have not measured yours. WSL2, Windows Sandbox and Docker Desktop stop working, and some anti-cheat can require it (see Anti-cheat above).',
+      undo: 'Windows Security > Device security > Core isolation > Memory integrity > On, then restart.',
+      off: 'Turning off VBS and Memory Integrity' },
+    { id: 'pause-updates', title: 'Windows Update paused',
+      cost: 'No security fixes arrive while it is paused. Store and Xbox downloads still work. I would not leave this on for good.',
+      undo: 'Settings > Windows Update > Resume updates.',
+      off: 'Pausing Windows Update' },
+    { id: 'disable-sac', title: 'Smart App Control off',
+      cost: 'Unsigned installers, mod tools and overclocking utilities are no longer blocked, which removes one layer of protection against unknown apps.',
+      undo: 'Windows Security > App & browser control > Smart App Control. Older Windows builds cannot turn it back on without a reset; that is Windows\' rule, not mine.',
+      off: 'Turning off Smart App Control' },
+    { id: 'block-wu-drivers', title: 'Windows Update does not install drivers',
+      cost: 'Windows Update cannot replace your graphics driver with an older one. It also stops delivering chipset, Wi-Fi and network drivers, so you install those yourself.',
+      undo: 'There is no Settings switch for this. In an administrator Terminal run the command below, or use Undo in ChamberTech Tools.',
+      code: 'reg delete "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate" /v ExcludeWUDriversInQualityUpdate /f',
+      off: 'Blocking drivers from Windows Update' }
+  ];
+
+  // Which Verify-Chamber.ps1 Status means on or off for each check id.
+  // Anything else (missing, could not query) is "unknown".
+  var HW = {
+    'secure-boot':      { name: 'Secure Boot',      on: 'PASS', off: 'WARN' },
+    'tpm':              { name: 'TPM 2.0',          on: 'PASS', off: 'WARN' },
+    'vbs':              { name: 'VBS',              on: 'INFO', off: 'DISABLED' },
+    'memory-integrity': { name: 'Memory Integrity', on: 'INFO', off: 'DISABLED' }
+  };
+
+  // need = must be on. soft = the publisher asks for it only in some cases.
+  var GAMES = [
+    { name: 'Riot Vanguard (Valorant)', need: ['tpm', 'secure-boot'], soft: ['memory-integrity'],
+      req: 'Needs TPM 2.0 and Secure Boot. Riot can also require Memory Integrity on restricted accounts.',
+      softNote: 'Riot can require it on restricted accounts.' },
+    { name: 'Battlefield 6 (Javelin)', need: ['tpm', 'secure-boot'], soft: ['vbs', 'memory-integrity'],
+      req: 'Needs TPM 2.0 and Secure Boot turned on, and a PC capable of VBS and Memory Integrity.',
+      softNote: 'The game asks for a PC that is capable of it. I can only see whether it is on, not whether the hardware supports it.' },
+    { name: 'Call of Duty (Ricochet)', need: ['tpm', 'secure-boot'], soft: [],
+      req: 'Needs TPM 2.0 and Secure Boot.' },
+    { name: 'FACEIT', need: ['tpm'], soft: ['secure-boot', 'vbs'],
+      req: 'Needs TPM 2.0. Secure Boot and VBS requirements are rolling out.',
+      softNote: 'FACEIT is rolling this requirement out, so it may apply to you soon.' },
+    { name: 'Easy Anti-Cheat and BattlEye', need: [], soft: [],
+      req: 'Nothing beyond a working Windows.' }
+  ];
+
+  var SAMPLES = (function () {
+    function receipt(options) {
+      return { schema: 1, chamberVersion: '2.0.0', installMode: 'Traditional',
+        startedUtc: '2026-11-08T18:02:11Z', completedUtc: '2026-11-08T18:19:40Z',
+        windows: { caption: 'Microsoft Windows 11 Home', build: '26200.7019', displayVersion: '25H2' },
+        selectedOptions: options, browser: { option: 'browser-brave', result: 'Installed', detail: '' } };
+    }
+    function c(status, id, label, detail, category) {
+      return { Status: status, Category: category || 'Hardware', Label: label, Detail: detail, Id: id };
+    }
+    return {
+      competitive: {
+        receipt: receipt(['preset-competitive', 'disable-gamebar', 'disable-vbs', 'pause-updates']),
+        verify: { timestamp: '2026-11-09T20:14:03Z', summary: { total: 34, failed: 1, warnings: 1 }, checks: [
+          c('INFO', 'preset', 'Preset', 'Competitive', 'Deployment'),
+          c('PASS', 'secure-boot', 'Secure Boot', 'On'),
+          c('PASS', 'tpm', 'TPM', 'TPM 2.0 present and ready'),
+          c('DISABLED', 'vbs', 'VBS', 'Off'),
+          c('DISABLED', 'memory-integrity', 'Memory Integrity', 'Off'),
+          c('INFO', 'drive-encryption', 'Drive encryption', 'C: is not encrypted. No recovery-key prompt after a BIOS update. Data is readable if the disk is removed.'),
+          c('INFO', 'defender', 'Defender', 'Running', 'Security'),
+          c('PASS', 'power-plan', 'Power Plan', 'Chamber plan active', 'Power'),
+          c('INFO', 'windows-update', 'Windows Update', 'Paused until 2038-01-19. Resume in Settings > Windows Update.', 'Security'),
+          c('FAIL', '', 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection\\AllowTelemetry', 'expected 0 [REG_DWORD], actual: <not set> (from 5-privacy.yml)', 'Registry'),
+          c('WARN', '', 'Refresh rate [NVIDIA GeForce RTX 4070 2560x1440]', 'Running 60 Hz, panel supports 165 Hz. Settings > System > Display > Advanced display > Choose a refresh rate.', 'Setup')
+        ] }
+      },
+      daily: {
+        receipt: receipt(['preset-daily', 'disable-gamebar']),
+        verify: { timestamp: '2026-11-09T20:14:03Z', summary: { total: 33, failed: 0, warnings: 0 }, checks: [
+          c('INFO', 'preset', 'Preset', 'Daily Driver', 'Deployment'),
+          c('PASS', 'secure-boot', 'Secure Boot', 'On'),
+          c('PASS', 'tpm', 'TPM', 'TPM 2.0 present and ready'),
+          c('INFO', 'vbs', 'VBS', 'Running'),
+          c('INFO', 'memory-integrity', 'Memory Integrity', 'On'),
+          c('INFO', 'defender', 'Defender', 'Running', 'Security'),
+          c('PASS', 'power-plan', 'Power Plan', 'Windows plan active (Balanced). Expected for Daily Driver.', 'Power'),
+          c('INFO', 'windows-update', 'Windows Update', 'Not paused. Updates install normally.', 'Security')
+        ] }
+      },
+      nodata: { receipt: null, verify: null }
+    };
+  })();
+
+  // ---- small DOM helpers -------------------------------------------------
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) { n.className = cls; }
+    if (text !== undefined && text !== null) { n.textContent = String(text); }
+    return n;
+  }
+  function clear(n) { while (n.firstChild) { n.removeChild(n.firstChild); } return n; }
+  function add(parent) {
+    for (var i = 1; i < arguments.length; i++) { if (arguments[i]) { parent.appendChild(arguments[i]); } }
+    return parent;
+  }
+  function str(v) { return (typeof v === 'string' || typeof v === 'number') ? String(v) : ''; }
+  function when(iso, withTime) {
+    var d = new Date(str(iso));
+    if (!str(iso) || isNaN(d.getTime())) { return str(iso); }
+    var opts = { year: 'numeric', month: 'long', day: 'numeric' };
+    if (withTime) { opts.hour = 'numeric'; opts.minute = '2-digit'; }
+    return d.toLocaleString(undefined, opts);
+  }
+  function fact(label, value) {
+    var d = el('div');
+    return add(d, el('dt', '', label), el('dd', '', value));
+  }
+  function labelled(label, text) {
+    var p = el('p');
+    return add(p, el('strong', '', label + ' '), document.createTextNode(text));
+  }
+
+  // ---- render --------------------------------------------------------------
+  function render(receipt, verify) {
+    if (!receipt || typeof receipt !== 'object') { receipt = null; }
+    if (!verify || typeof verify !== 'object' || !Array.isArray(verify.checks)) { verify = null; }
+
+    var selected = (receipt && Array.isArray(receipt.selectedOptions)) ? receipt.selectedOptions.map(str) : [];
+    var presetId = selected.indexOf('preset-competitive') >= 0 ? 'preset-competitive'
+                 : selected.indexOf('preset-daily') >= 0 ? 'preset-daily' : '';
+    var preset = PRESETS[presetId] || null;
+    var byId = {};
+    if (verify) {
+      verify.checks.forEach(function (c) { if (c && str(c.Id)) { byId[str(c.Id)] = c; } });
+    }
+
+    renderHeader(receipt, preset, verify);
+    renderCheck(verify);
+    renderAntiCheat(verify, byId, selected);
+    renderChoices(receipt, selected, preset);
+    renderChanged(receipt, presetId);
+  }
+
+  function renderHeader(receipt, preset, verify) {
+    if (!receipt) { return; }   // the static copy already says "not recorded"
+    var finished = !!str(receipt.completedUtc);
+    if (finished) {
+      $('headline').textContent = 'Your PC is ready.';
+      $('lead').textContent = 'Windows is set up for gaming. All that is left is a few minutes of drivers.';
+    } else {
+      $('headline').textContent = 'Setup did not finish.';
+      $('lead').textContent = 'The playbook started on this PC but never recorded that it finished, so some changes may be missing. Run Check my PC to see what is applied.';
+    }
+
+    var win = (receipt.windows && typeof receipt.windows === 'object') ? receipt.windows : {};
+    var winText = [str(win.caption).replace(/^Microsoft\s+/, ''), str(win.displayVersion)].filter(Boolean).join(' ');
+    if (str(win.build)) { winText += (winText ? ', build ' : 'Build ') + str(win.build); }
+
+    var facts = clear($('facts'));
+    add(facts,
+      fact('Preset', preset ? preset.name : 'Not recorded (older version)'),
+      fact('Playbook version', str(receipt.chamberVersion) || 'Not recorded'),
+      fact(finished ? 'Installed' : 'Started', when(finished ? receipt.completedUtc : receipt.startedUtc) || 'Not recorded'),
+      fact('Windows at setup', winText || 'Not recorded'));
+
+    var next = clear($('next'));
+    add(next, el('strong', '', 'What to do next: '));
+    if (!finished) {
+      next.appendChild(document.createTextNode('open Start menu > ChamberTech > Check my PC. If it shows failures, run the playbook again or ask me in Discord (Help, below).'));
+    } else if (!verify) {
+      next.appendChild(document.createTextNode('install your drivers below, restart, then run Check my PC from the Start menu.'));
+    } else {
+      next.appendChild(document.createTextNode('if the drivers below are in, you are done. The last check is further down.'));
+    }
+  }
+
+  function isTechnical(c) {
+    return /^(Registry|Services|Tasks|BCD)$/.test(str(c.Category)) || /^HK(LM|CU|CR|U)\\/.test(str(c.Label));
+  }
+  function checkItem(c, statusClass, statusWord) {
+    var li = el('li');
+    var head = el('div');
+    add(head, el('span', 'st ' + statusClass, str(c.Label)));
+    add(li, head);
+    if (str(c.Detail)) { li.appendChild(el('p', '', (statusWord ? statusWord + ': ' : '') + str(c.Detail))); }
+    return li;
+  }
+  function collapsed(title, items) {
+    var d = el('details');
+    add(d, el('summary', '', title));
+    var ul = el('ul', 'list');
+    items.forEach(function (c) {
+      var li = el('li');
+      add(li, el('strong', '', str(c.Label)));
+      if (str(c.Detail)) { li.appendChild(el('p', '', str(c.Detail))); }
+      ul.appendChild(li);
+    });
+    return add(d, ul);
+  }
+
+  function renderCheck(verify) {
+    if (!verify) { return; }
+    var body = clear($('check-body'));
+    var sum = (verify.summary && typeof verify.summary === 'object') ? verify.summary : {};
+    var checks = verify.checks.filter(function (c) { return c && typeof c === 'object'; });
+    var notPass = checks.filter(function (c) { return str(c.Status) !== 'PASS'; });
+    var failed = Number(sum.failed) || 0, warnings = Number(sum.warnings) || 0, total = Number(sum.total) || 0;
+    // The file carries every check that did not pass, so the rest passed.
+    var verified = Math.max(0, total - notPass.length);
+
+    var overall = failed > 0 ? ['bad', failed + (failed === 1 ? ' item needs' : ' items need') + ' attention']
+                : warnings > 0 ? ['warn', 'Applied, with ' + warnings + (warnings === 1 ? ' thing' : ' things') + ' worth a look']
+                : ['ok', 'Everything I check is in place'];
+    add(body, add(el('p'), el('span', 'st ' + overall[0], overall[1])));
+    body.appendChild(el('p', 'small', 'Last checked ' + (when(verify.timestamp, true) || 'at an unknown time') + '. Run Start menu > ChamberTech > Check my PC to refresh.'));
+
+    var counts = el('div', 'counts');
+    [[verified, 'verified'], [failed, 'need attention'], [warnings, warnings === 1 ? 'warning' : 'warnings']].forEach(function (pair) {
+      var d = el('div');
+      add(d, el('b', '', pair[0]), document.createTextNode(pair[1]));
+      counts.appendChild(d);
+    });
+    body.appendChild(counts);
+
+    var plain = el('ul', 'list'), tech = [], notes = [];
+    notPass.forEach(function (c) {
+      var s = str(c.Status);
+      if (s !== 'FAIL' && s !== 'WARN') { notes.push(c); return; }
+      if (isTechnical(c)) { tech.push(c); return; }
+      plain.appendChild(checkItem(c, s === 'FAIL' ? 'bad' : 'warn', s === 'FAIL' ? 'Needs attention' : 'Worth a look'));
+    });
+    if (tech.length) {
+      var li = el('li');
+      add(li, add(el('div'), el('span', 'st bad', tech.length + (tech.length === 1 ? ' setting does' : ' settings do') + ' not match what the playbook applies')));
+      li.appendChild(el('p', '', 'Needs attention: usually a Windows update or another tool changed it back, or you reversed one of your choices yourself. Running the playbook again re-applies them.'));
+      li.appendChild(collapsed('Technical details (' + tech.length + ')', tech));
+      plain.appendChild(li);
+    }
+    if (plain.firstChild) { body.appendChild(plain); }
+    if (notes.length) { body.appendChild(collapsed('Notes that need no action (' + notes.length + ')', notes)); }
+  }
+
+  function hwState(byId, id) {
+    var c = byId[id];
+    if (!c) { return 'unknown'; }
+    if (str(c.Status) === HW[id].on) { return 'on'; }
+    if (str(c.Status) === HW[id].off) { return 'off'; }
+    return 'unknown';
+  }
+  function names(ids) {
+    return ids.map(function (id) { return HW[id].name; }).join(' and ');
+  }
+
+  function renderAntiCheat(verify, byId, selected) {
+    var pc = $('ac-pc');
+    var vbsChosen = selected.indexOf('disable-vbs') >= 0;
+    var vbsNote = vbsChosen ? labelled('You chose to turn off VBS and Memory Integrity at setup.',
+      'To turn Memory Integrity back on: Windows Security > Device security > Core isolation > Memory integrity > On, then restart.') : null;
+
+    if (!verify) {
+      if (vbsNote) { pc.appendChild(vbsNote); }
+      return;
+    }
+    clear(pc);
+    add(pc, el('h3', '', 'This PC, at the last check'));
+    var chips = el('div', 'chips');
+    Object.keys(HW).forEach(function (id) {
+      var s = hwState(byId, id);
+      var word = s === 'on' ? (id === 'tpm' ? 'ready' : 'on') : s === 'off' ? (id === 'tpm' ? 'not found or not ready' : 'off') : 'not checked';
+      // Off is a fact here, not a verdict: whether it matters depends on the game.
+      chips.appendChild(el('span', 'st ' + (s === 'on' ? 'ok' : s === 'off' ? 'warn' : 'none'), HW[id].name + ': ' + word));
+    });
+    pc.appendChild(chips);
+    if (vbsNote) { pc.appendChild(vbsNote); }
+
+    var list = clear($('ac-list'));
+    GAMES.forEach(function (g) {
+      var li = el('li');
+      add(li, el('h3', '', g.name), el('p', '', g.req));
+      var off = g.need.filter(function (id) { return hwState(byId, id) === 'off'; });
+      var unknown = g.need.filter(function (id) { return hwState(byId, id) === 'unknown'; });
+      var softOff = g.soft.filter(function (id) { return hwState(byId, id) === 'off'; });
+      var cls, text;
+      if (off.length) {
+        cls = 'bad'; text = 'Does not meet it right now: ' + names(off) + (off.length === 1 ? ' is' : ' are') + ' off or missing. That is a BIOS setting; the playbook does not change it.';
+      } else if (unknown.length) {
+        cls = 'none'; text = 'I could not check ' + names(unknown) + ' on this PC.';
+      } else if (softOff.length) {
+        cls = 'warn'; text = (g.need.length ? 'Meets the base requirements I checked. ' : '') + names(softOff) + (softOff.length === 1 ? ' is' : ' are') + ' off. ' + g.softNote;
+      } else {
+        cls = 'ok'; text = g.need.length ? 'Meets the published requirements I checked.' : 'Nothing extra to meet.';
+      }
+      li.appendChild(add(el('p'), el('span', 'st ' + cls, text)));
+      list.appendChild(li);
+    });
+  }
+
+  function renderChoices(receipt, selected, preset) {
+    if (!receipt) { return; }
+    var body = clear($('choices-body'));
+
+    var presetCard = el('div', 'card');
+    add(presetCard, el('h3', '', 'Preset: ' + (preset ? preset.name : 'not recorded')));
+    presetCard.appendChild(el('p', '', preset ? preset.what
+      : 'This PC was set up before presets existed. Older versions applied what is now the Competitive preset.'));
+    presetCard.appendChild(labelled('To change it:', 'run Undo first, then run the playbook again and pick the other preset.'));
+    body.appendChild(presetCard);
+
+    var br = (receipt.browser && typeof receipt.browser === 'object') ? receipt.browser : {};
+    var brNames = { 'browser-chrome': 'Google Chrome', 'browser-brave': 'Brave', 'browser-skip': 'No extra browser' };
+    if (str(br.result)) {
+      var bc = el('div', 'card');
+      var bn = brNames[str(br.option)] || str(br.option) || 'Browser';
+      add(bc, el('h3', '', 'Browser: ' + bn));
+      bc.appendChild(el('p', '', str(br.result) === 'Installed' ? bn + ' was installed. Microsoft Edge is still here too. Remove either from Settings > Apps > Installed apps.'
+        : str(br.result) === 'Failed' ? bn + ' did not install. Microsoft Edge is still here, and you can download ' + bn + ' yourself.'
+        : 'No extra browser was installed. Microsoft Edge is still here.'));
+      body.appendChild(bc);
+    }
+
+    var leftOff = [];
+    OPTIONS.forEach(function (o) {
+      if (selected.indexOf(o.id) < 0) { leftOff.push(o.off); return; }
+      var card = el('div', 'card');
+      add(card, el('h3', '', o.title), labelled('The tradeoff:', o.cost), labelled('To reverse it:', o.undo));
+      if (o.code) { card.appendChild(add(el('p'), el('code', '', o.code))); }
+      body.appendChild(card);
+    });
+    if (leftOff.length) {
+      var card = el('div', 'card muted-card');
+      add(card, el('h3', '', leftOff.length === OPTIONS.length ? 'No optional changes were picked' : 'Left off'));
+      card.appendChild(el('p', '', 'Not applied on this PC: ' + leftOff.join('; ') + '.'));
+      body.appendChild(card);
+    }
+  }
+
+  function renderChanged(receipt, presetId) {
+    var daily = presetId === 'preset-daily';
+    if (presetId) {
+      $('changed-intro').textContent = 'The short version, for the ' + PRESETS[presetId].name + ' preset.';
+    }
+    var groups = [
+      ['Gaming', 'Game Mode on, low-latency presentation for borderless DX10/11 games, mouse acceleration off, Fault Tolerant Heap off.'],
+      ['Privacy', 'Telemetry services and scheduled tasks off. Ads, tips, suggested apps, web results in Start, Copilot and Recall off.'],
+      ['Clutter removed', 'Solitaire, Clipchamp, the Copilot app, Widgets, Bing and MSN apps, Feedback Hub, Get Help, Maps, the Office hub, Spotify, Dev Home, LinkedIn, Skype and similar. '
+        + (daily ? 'Kept: ' + EVERYDAY + '.' : 'Also removed: ' + EVERYDAY + '.')],
+      ['Look and power', daily
+        ? 'Left alone. Windows keeps its own look, animations, power plan, sleep and hibernation.'
+        : 'ChamberTech power plan (built for your hardware), hibernation off. Dark mode, animations and transparency off, my taskbar and File Explorer layout.'],
+      ['Deliberately left alone', 'Secure Boot, TPM, Microsoft Defender, Windows Update, the Microsoft Store and winget. Game Mode stays on.']
+    ];
+    var body = clear($('changed-body'));
+    groups.forEach(function (g) {
+      var card = el('div', 'card');
+      add(card, el('h3', '', g[0]), el('p', '', g[1]));
+      body.appendChild(card);
+    });
+  }
+
+  // ---- start ---------------------------------------------------------------
+  function start(receipt, verify) {
+    try { render(receipt, verify); }
+    catch (e) { if (window.console) { console.warn('ChamberTech Hub could not render its data:', e); } }
+  }
+
+  var query = new URLSearchParams(window.location.search);
+  if (query.has('demo')) {
+    var sample = SAMPLES[query.get('demo')] || SAMPLES.competitive;
+    $('demo-banner').hidden = false;
+    start(sample.receipt, sample.verify);
+    return;
+  }
+
+  var pending = 2;
+  function settled() {
+    pending -= 1;
+    if (pending === 0) { start(window.CHAMBER_RECEIPT, window.CHAMBER_VERIFY); }
+  }
+  ['../receipt.js', '../verify.js'].forEach(function (file) {
+    var s = document.createElement('script');
+    s.onload = settled;
+    s.onerror = settled;
+    s.src = file;
+    document.head.appendChild(s);
+  });
+  renderChanged(null, '');
+})();
+</script>
 </body>
 </html>

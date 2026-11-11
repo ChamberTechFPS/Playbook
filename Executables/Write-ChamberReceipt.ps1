@@ -4,7 +4,8 @@ Chamber - deployment receipt writer.
 
 Records what was actually selected and what actually happened, at
 C:\ChamberTech\deployment-receipt.json. Verify-Chamber.ps1 reads it, and the
-client support report ships it.
+client support report ships it. Each save also writes C:\ChamberTech\receipt.js,
+the same data minus the computer name, for the local hub page.
 
 The problem it solves (PRD FR-034): the verifier can see that an optional
 setting is not applied, but it cannot tell "the ISO creator never selected this"
@@ -56,10 +57,11 @@ $ErrorActionPreference = 'Stop'
 # Must equal <Version> in playbook.conf. tools/validate_playbook_conf.py fails
 # the build if the two drift, because the receipt is the only record of which
 # Chamber built a given machine and a stale number here is worse than none.
-$ChamberVersion = '1.4.0'
+$ChamberVersion = '2.0.0'
 
 $receiptDir  = 'C:\ChamberTech'
 $receiptPath = Join-Path $receiptDir 'deployment-receipt.json'
+$receiptJsPath = Join-Path $receiptDir 'receipt.js'
 
 function Get-Receipt {
     if (Test-Path -LiteralPath $receiptPath) {
@@ -107,6 +109,17 @@ function Save-Receipt {
         New-Item -ItemType Directory -Path $receiptDir -Force | Out-Null
     }
     $Receipt | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $receiptPath -Encoding UTF8
+
+    # The same receipt as a script the local hub page loads with a script tag (a
+    # page opened from disk cannot fetch the .json). The computer name is left
+    # out of this copy. A failure here only warns: the .json is the record.
+    try {
+        $forPage = $Receipt | Select-Object -Property * -ExcludeProperty computerName
+        $js = 'window.CHAMBER_RECEIPT = ' + ($forPage | ConvertTo-Json -Depth 6) + ';'
+        Set-Content -LiteralPath $receiptJsPath -Value $js -Encoding UTF8
+    } catch {
+        Write-Host "[WARN] Could not write ${receiptJsPath}: $($_.Exception.Message)"
+    }
 }
 
 try {

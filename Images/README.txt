@@ -1,5 +1,5 @@
 ================================================================
-  Chamber - OOBE Software Icons
+  Chamber - OOBE Software Icons and Preset Tiles
 ================================================================
 
 AME resolves every <Software><Package><Icon> in playbook.conf from
@@ -9,6 +9,21 @@ inside Chamber.apbx.
 
   chrome.png    Google Chrome tile
   brave.png     Brave tile
+
+The first feature page (the preset choice, a RadioImagePage) also
+loads its two tile glyphs from here. Each <FileName> in
+playbook.conf is written without ".png" and resolves to
+Images/<FileName>.png; a missing file breaks the page.
+
+  preset-competitive.png    Competitive preset tile - reticle
+  preset-daily.png          Daily Driver preset tile - desktop monitor
+
+Both are 128x128, transparent, with a plain white line glyph. AME
+draws them on top of the gradient set per option in playbook.conf
+(GradientTopColor / GradientBottomColor), so keep them white and
+keep the background transparent. They are original ChamberTech
+artwork, not placeholders. tools/validate_playbook_conf.py checks
+that both files exist.
 
 ------------------------------------------------------------------
 PLACEHOLDERS - NOT THE VENDOR MARKS

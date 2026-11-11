@@ -114,7 +114,7 @@ def main() -> int:
         # Hosts lines older Chamber versions added and 1.3.0 removes. Verified
         # absent, like registryDeletes.
         "hostsRetired": [],
-        "debloat": {"balanced": [], "xbox": []},
+        "debloat": {"balanced": [], "everyday": [], "xbox": []},
         "unparsedActions": [],
     }
 
@@ -128,7 +128,10 @@ def main() -> int:
                 if not all(k in p for k in ("path", "value")):
                     manifest["unparsedActions"].append({"source": source, "action": name, "props": p})
                     continue
-                manifest["registryDeletes"].append({"source": source, "path": p["path"], "value": p["value"]})
+                entry = {"source": source, "path": p["path"], "value": p["value"]}
+                if option:
+                    entry["option"] = option
+                manifest["registryDeletes"].append(entry)
             elif name == "registryValue":
                 if not all(k in p for k in ("path", "value", "type")):
                     manifest["unparsedActions"].append({"source": source, "action": name, "props": p})
@@ -187,11 +190,20 @@ def main() -> int:
     # Debloat targets — parse from the debloat script (single source of truth)
     if DEBLOAT_PS1.exists():
         txt = DEBLOAT_PS1.read_text(encoding="utf-8", errors="replace")
-        xbox_start = txt.find("$XboxTargets")
+        # Bucketed by position: balanced (both presets), then everyday
+        # (Competitive preset only), then xbox (remove-xbox option).
+        everyday_start = txt.find("$EverydayTargets = @(")
+        xbox_start = txt.find("$XboxTargets = @(")
+        if not 0 <= everyday_start < xbox_start:
+            print(f"ERROR: {DEBLOAT_PS1.name} must declare $EverydayTargets before $XboxTargets", file=sys.stderr)
+            return 1
         for m in APPX_NAMES_RE.finditer(txt):
             names = [unquote(x) for x in m.group(1).split(",") if unquote(x)]
-            bucket = "xbox" if xbox_start != -1 and m.start() > xbox_start else "balanced"
+            bucket = "xbox" if m.start() > xbox_start else "everyday" if m.start() > everyday_start else "balanced"
             manifest["debloat"][bucket].extend(names)
+        if not all(manifest["debloat"].values()):
+            print(f"ERROR: a debloat bucket parsed empty from {DEBLOAT_PS1.name}", file=sys.stderr)
+            return 1
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -203,7 +215,8 @@ def main() -> int:
         f"scheduled tasks: {len(manifest['scheduledTasks'])} | "
         f"BCD flags: {len(manifest['bcd']['flags'])} | "
         f"retired hosts entries: {len(manifest['hostsRetired'])} | "
-        f"debloat: {len(manifest['debloat']['balanced'])} balanced + {len(manifest['debloat']['xbox'])} xbox | "
+        f"debloat: {len(manifest['debloat']['balanced'])} balanced + {len(manifest['debloat']['everyday'])} everyday + "
+        f"{len(manifest['debloat']['xbox'])} xbox | "
         f"unparsed: {len(manifest['unparsedActions'])}"
     )
     if manifest["unparsedActions"]:

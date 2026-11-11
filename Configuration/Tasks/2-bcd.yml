@@ -2,12 +2,17 @@ title: Boot Performance
 actions:
   - !status: {status: 'Step 1 of 8: Tuning boot settings'}
 
-  # || echo fallback prevents AME from halting if the parameter is unsupported on this hardware/BIOS
+  # Retired in 2.0.0: `tscsyncpolicy Enhanced`. Microsoft documents it as a
+  # debugging option and ChamberTech never measured a gain from it. Kept as a
+  # delete so an upgrade from an earlier Chamber cleans up after itself. bcdedit
+  # exits non-zero when the value is not set - the normal case on a fresh
+  # install - so the || echo keeps that out of the error log.
   - !cmd:
-      command: 'bcdedit /set tscsyncpolicy Enhanced || echo [WARN] tscsyncpolicy Enhanced not supported on this hardware - skipping'
+      command: 'bcdedit /deletevalue tscsyncpolicy || echo tscsyncpolicy is not set - nothing to remove'
       wait: true
       errorAction: Log
 
+  # || echo fallback prevents AME from halting if the parameter is unsupported on this hardware/BIOS
   - !cmd:
       command: 'bcdedit /set bootux disabled || echo [WARN] bootux not supported on this hardware - skipping'
       wait: true

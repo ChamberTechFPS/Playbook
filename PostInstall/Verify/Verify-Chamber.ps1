@@ -9,14 +9,24 @@ can't control (Secure Boot, VBS, HAGS, MSI mode), plus the Chamber deployment
 receipt at C:\ChamberTech\deployment-receipt.json when one exists - that is what
 separates "this option was never selected" from "it was selected and failed".
 
-Makes zero changes. Params:
+Makes zero changes to Windows. The only files it writes are its own results: a
+JSON log, and C:\ChamberTech\verify.js for the ChamberTech Hub page. Params:
   -Detailed      Show every individual check, not just problems
   -ClientReport  Zip results + system info onto the Desktop for support
+  -OpenHub       Open the ChamberTech Hub (PostInstall\Welcome.html) afterwards
+
+Checks the Hub reads carry a stable -Id. For the four it turns into anti-cheat
+answers, Status is the contract (Welcome.html has the same table):
+  secure-boot       PASS = on        WARN = off          INFO = unknown
+  tpm               PASS = 2.0 ready WARN = absent/off   INFO = unknown
+  vbs               INFO = running   DISABLED = off      WARN = unknown
+  memory-integrity  INFO = running   DISABLED = off      (absent = unknown)
 #>
 [CmdletBinding()]
 param(
     [switch]$Detailed,
-    [switch]$ClientReport
+    [switch]$ClientReport,
+    [switch]$OpenHub
 )
 
 Set-StrictMode -Version Latest
@@ -26,7 +36,7 @@ $ErrorActionPreference = 'Stop'
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Host ''
-    Write-Host '  This script needs Administrator. Right-click START-HERE.bat > Run as administrator.' -ForegroundColor Red
+    Write-Host '  This script needs Administrator. Use Start menu > ChamberTech > Check my PC, which asks for it.' -ForegroundColor Red
     Write-Host ''
     exit 2
 }
@@ -46,8 +56,8 @@ function Write-Result {
 
 $checks = [System.Collections.Generic.List[hashtable]]::new()
 function Add-Check {
-    param([string]$Status, [string]$Category, [string]$Label, [string]$Detail = '')
-    $checks.Add(@{ Status = $Status; Category = $Category; Label = $Label; Detail = $Detail })
+    param([string]$Status, [string]$Category, [string]$Label, [string]$Detail = '', [string]$Id = '')
+    $checks.Add(@{ Status = $Status; Category = $Category; Label = $Label; Detail = $Detail; Id = $Id })
 }
 
 Write-Host ''
@@ -70,6 +80,36 @@ if (Test-Path -LiteralPath $manifestPath) {
     }
 } else {
     Add-Check 'WARN' 'Manifest' 'Manifest load' 'verification-manifest.json missing - hardware checks only'
+}
+
+# --- Load the deployment receipt (reported further down, under Deployment) ----
+# Loaded here because the optional checks below need it: an option the receipt
+# lists as selected must be applied, and one it does not list was never asked for.
+$receipt = $null
+$receiptError = $null
+$receiptPath = 'C:\ChamberTech\deployment-receipt.json'
+if (Test-Path -LiteralPath $receiptPath) {
+    try {
+        $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
+    } catch {
+        $receiptError = $_.Exception.Message
+    }
+}
+$selectedOptions = @()
+if ($receipt -and ($receipt.PSObject.Properties.Name -contains 'selectedOptions')) {
+    $selectedOptions = @($receipt.selectedOptions | Where-Object { $_ })
+}
+# Absent on installs from before 2.0, which applied what is now Competitive.
+$preset = ''
+if ($selectedOptions -contains 'preset-competitive') { $preset = 'preset-competitive' }
+elseif ($selectedOptions -contains 'preset-daily') { $preset = 'preset-daily' }
+
+# 'selected' / 'not-selected' when a readable receipt exists, else 'unknown'.
+function Get-OptionState {
+    param([string]$Option)
+    if (-not $receipt) { return 'unknown' }
+    if ($selectedOptions -contains $Option) { return 'selected' }
+    return 'not-selected'
 }
 
 function ConvertTo-PsRegPath {
@@ -111,9 +151,13 @@ if ($manifest) {
         if ($match) {
             $regPass++
             if ($Detailed) { Add-Check 'PASS' 'Registry' $label "= $($entry.data)" }
+        } elseif ($isOptional -and (Get-OptionState $entry.option) -eq 'selected') {
+            $regFail++
+            Add-Check 'FAIL' 'Registry' $label "[$($entry.option)] was selected at setup but is not applied: expected $($entry.data) [$($entry.type)], actual: $actual (from $($entry.source))"
         } elseif ($isOptional) {
             $optSkipped++
-            if ($Detailed) { Add-Check 'INFO' 'Registry' $label "optional [$($entry.option)] not applied (actual: $actual)" }
+            $why = if ($receipt) { 'not selected' } else { 'not applied' }
+            if ($Detailed) { Add-Check 'INFO' 'Registry' $label "optional [$($entry.option)] $why (actual: $actual)" }
         } else {
             $regFail++
             Add-Check 'FAIL' 'Registry' $label "expected $($entry.data) [$($entry.type)], actual: $actual (from $($entry.source))"
@@ -129,6 +173,10 @@ if ($manifest) {
     # priority) worth removing.
     if ($manifest.PSObject.Properties.Name -contains 'registryDeletes') {
         $lingering = @($manifest.registryDeletes | Where-Object {
+            # A delete gated on an option the receipt does not list never ran, so
+            # the value is supposed to be there (Daily Driver keeps OneDrive).
+            -not (($_.PSObject.Properties.Name -contains 'option') -and (Get-OptionState $_.option) -eq 'not-selected')
+        } | Where-Object {
             $null -ne (Get-ItemProperty -LiteralPath (ConvertTo-PsRegPath $_.path) -Name $_.value -ErrorAction SilentlyContinue)
         })
         if ($lingering.Count -eq 0) {
@@ -155,6 +203,8 @@ if ($manifest) {
             if (($t.state -eq 'disable') -eq $isDisabled) {
                 $taskPass++
                 if ($Detailed) { Add-Check 'PASS' 'Tasks' $t.path "state = $($task.State)" }
+            } elseif (($t.PSObject.Properties.Name -contains 'option') -and (Get-OptionState $t.option) -ne 'selected') {
+                if ($Detailed) { Add-Check 'INFO' 'Tasks' $t.path "optional [$($t.option)] not applied (state = $($task.State))" }
             } else {
                 $taskFail++
                 Add-Check 'FAIL' 'Tasks' $t.path "expected $($t.state)d, actual $($task.State) (from $($t.source))"
@@ -179,9 +229,13 @@ if ($manifest) {
         } elseif ($actual -eq $svc.startup) {
             $svcPass++
             if ($Detailed) { Add-Check 'PASS' 'Services' $svc.name "startup = $actual" }
+        } elseif ($isOptional -and (Get-OptionState $svc.option) -eq 'selected') {
+            $svcFail++
+            Add-Check 'FAIL' 'Services' $svc.name "[$($svc.option)] was selected at setup but is not applied: expected startup $($svc.startup), actual $actual (from $($svc.source))"
         } elseif ($isOptional) {
             $svcOpt++
-            if ($Detailed) { Add-Check 'INFO' 'Services' $svc.name "optional [$($svc.option)] not applied (startup = $actual)" }
+            $why = if ($receipt) { 'not selected' } else { 'not applied' }
+            if ($Detailed) { Add-Check 'INFO' 'Services' $svc.name "optional [$($svc.option)] $why (startup = $actual)" }
         } else {
             $svcFail++
             Add-Check 'FAIL' 'Services' $svc.name "expected startup $($svc.startup), actual $actual (from $($svc.source))"
@@ -242,6 +296,24 @@ if ($manifest) {
             $suffix = if ($leftovers.Count -gt 6) { ", +$($leftovers.Count - 6) more" } else { '' }
             Add-Check 'WARN' 'Debloat' 'Balanced debloat' "$($leftovers.Count) still present: $sample$suffix"
         }
+        # Apps only the Competitive preset removes. Older manifests have no list.
+        if ($manifest.debloat.PSObject.Properties.Name -contains 'everyday') {
+            $everyday = @($manifest.debloat.everyday)
+            if ($preset -eq 'preset-competitive') {
+                $everydayLeft = @($everyday | Where-Object {
+                    @(Get-AppxPackage -AllUsers -Name $_ -ErrorAction SilentlyContinue).Count -gt 0 -or ($provisionedNames -contains $_)
+                })
+                if ($everydayLeft.Count -eq 0) {
+                    Add-Check 'PASS' 'Debloat' 'Everyday apps' "all $($everyday.Count) removed (Competitive preset)"
+                } else {
+                    Add-Check 'WARN' 'Debloat' 'Everyday apps' "$($everydayLeft.Count) still present: $(@($everydayLeft | Select-Object -First 6) -join ', ')"
+                }
+            } elseif ($preset -eq 'preset-daily') {
+                Add-Check 'INFO' 'Debloat' 'Everyday apps' "kept - Daily Driver leaves Outlook, Teams, OneDrive and the other $($everyday.Count) everyday packages alone"
+            } else {
+                Add-Check 'INFO' 'Debloat' 'Everyday apps' 'not checked - no preset is recorded for this install'
+            }
+        }
         $xboxPresent = @($manifest.debloat.xbox | Where-Object {
             @(Get-AppxPackage -AllUsers -Name $_ -ErrorAction SilentlyContinue).Count -gt 0
         })
@@ -266,17 +338,19 @@ if ($manifest) {
 # It is absent on any machine set up before receipts existed, and on a run that
 # died before Phase 10. Missing is INFO, never FAIL - the rest of the report is
 # still valid without it (FR-035).
-$receipt = $null
-$receiptPath = 'C:\ChamberTech\deployment-receipt.json'
-if (Test-Path -LiteralPath $receiptPath) {
-    try {
-        $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
-    } catch {
-        Add-Check 'WARN' 'Deployment' 'Deployment receipt' "Present but unreadable: $($_.Exception.Message)"
-    }
-} else {
+# (Loaded near the top of the script; this is where it is reported.)
+if ($receiptError) {
+    Add-Check 'WARN' 'Deployment' 'Deployment receipt' "Present but unreadable: $receiptError"
+} elseif (-not $receipt) {
     Add-Check 'INFO' 'Deployment' 'Deployment receipt' 'Not present - options below are reported as applied/not-applied only'
 }
+
+$presetName = switch ($preset) {
+    'preset-competitive' { 'Competitive' }
+    'preset-daily'       { 'Daily Driver' }
+    default              { 'Not recorded - set up before presets existed (older versions applied what is now Competitive)' }
+}
+Add-Check 'INFO' 'Deployment' 'Preset' $presetName -Id 'preset'
 
 if ($receipt) {
     $mode = if ($receipt.installMode) { $receipt.installMode } else { 'Unknown' }
@@ -292,7 +366,7 @@ if ($receipt) {
         Add-Check 'FAIL' 'Deployment' 'Chamber run completed' 'Receipt was never closed - the playbook did not finish Phase 10'
     }
 
-    $selected = @($receipt.selectedOptions)
+    $selected = $selectedOptions
     if ($selected.Count -gt 0) {
         Add-Check 'INFO' 'Deployment' 'Selected options' ($selected -join ', ')
     } else {
@@ -334,16 +408,42 @@ if ($receipt) {
 try {
     $vbs = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName 'Win32_DeviceGuard' -ErrorAction Stop
     switch ($vbs.VirtualizationBasedSecurityStatus) {
-        0 { Add-Check 'DISABLED' 'Hardware' 'VBS' 'Disabled - good for performance' }
-        1 { Add-Check 'WARN' 'Hardware' 'VBS' 'Enabled but not running - reboot may activate it' }
-        default { Add-Check 'INFO' 'Hardware' 'VBS' 'Running - expected unless "Disable VBS/HVCI" was selected' }
+        0 { Add-Check 'DISABLED' 'Hardware' 'VBS' 'Off' -Id 'vbs' }
+        1 { Add-Check 'WARN' 'Hardware' 'VBS' 'Enabled but not running - reboot may activate it' -Id 'vbs' }
+        default { Add-Check 'INFO' 'Hardware' 'VBS' 'Running - expected unless "Turn off VBS and Memory Integrity" was selected' -Id 'vbs' }
     }
-} catch { Add-Check 'WARN' 'Hardware' 'VBS' 'Could not query DeviceGuard' }
+    # 2 in SecurityServicesRunning = hypervisor-enforced code integrity (HVCI),
+    # which Windows Security calls Memory Integrity.
+    if (@($vbs.SecurityServicesRunning) -contains 2) {
+        Add-Check 'INFO' 'Hardware' 'Memory Integrity' 'Running' -Id 'memory-integrity'
+    } else {
+        Add-Check 'DISABLED' 'Hardware' 'Memory Integrity' 'Off. Turn it on in Windows Security > Device security > Core isolation if a game asks for it.' -Id 'memory-integrity'
+    }
+} catch { Add-Check 'WARN' 'Hardware' 'VBS' 'Could not query DeviceGuard' -Id 'vbs' }
 
 try {
-    if (Confirm-SecureBootUEFI) { Add-Check 'PASS' 'Hardware' 'Secure Boot' 'Enabled - Vanguard/Valorant compatible' }
-    else { Add-Check 'WARN' 'Hardware' 'Secure Boot' 'Disabled - Riot Vanguard (Valorant) will NOT work' }
-} catch { Add-Check 'INFO' 'Hardware' 'Secure Boot' 'Could not determine (non-UEFI system?)' }
+    if (Confirm-SecureBootUEFI) { Add-Check 'PASS' 'Hardware' 'Secure Boot' 'Enabled - Vanguard/Valorant compatible' -Id 'secure-boot' }
+    else { Add-Check 'WARN' 'Hardware' 'Secure Boot' 'Disabled - Riot Vanguard (Valorant) will NOT work' -Id 'secure-boot' }
+} catch { Add-Check 'INFO' 'Hardware' 'Secure Boot' 'Could not determine (non-UEFI system?)' -Id 'secure-boot' }
+
+# TPM 2.0. Never a FAIL: the playbook does not touch it and cannot fix it - it
+# is a BIOS switch (fTPM on AMD, PTT on Intel).
+try {
+    $tpm = Get-CimInstance -Namespace 'root\cimv2\Security\MicrosoftTpm' -ClassName 'Win32_Tpm' -ErrorAction Stop | Select-Object -First 1
+    if (-not $tpm) {
+        Add-Check 'WARN' 'Hardware' 'TPM' 'No TPM found. Turn on fTPM (AMD) or PTT (Intel) in the BIOS - Vanguard, Battlefield 6 and Call of Duty need TPM 2.0.' -Id 'tpm'
+    } else {
+        $tpmSpec = [string]$tpm.SpecVersion
+        $tpmReady = ([bool]$tpm.IsEnabled_InitialValue -and [bool]$tpm.IsActivated_InitialValue)
+        if ($tpmSpec -notmatch '^\s*2\.') {
+            Add-Check 'WARN' 'Hardware' 'TPM' "TPM version $tpmSpec found - anti-cheat that checks the TPM needs 2.0" -Id 'tpm'
+        } elseif (-not $tpmReady) {
+            Add-Check 'WARN' 'Hardware' 'TPM' 'TPM 2.0 found but not enabled. Check the TPM setting in the BIOS.' -Id 'tpm'
+        } else {
+            Add-Check 'PASS' 'Hardware' 'TPM' 'TPM 2.0 present and ready' -Id 'tpm'
+        }
+    }
+} catch { Add-Check 'INFO' 'Hardware' 'TPM' 'Could not query the TPM' -Id 'tpm' }
 
 # Reported, never failed. Whether the drive should be encrypted is the owner's
 # call, so this states the facts and the consequence rather than grading it. It
@@ -356,17 +456,17 @@ try {
     if (Test-Path -LiteralPath $mbde) {
         $bdeOut = (& $mbde -status $sysDrive 2>&1) -join "`n"
         if ($bdeOut -match 'Protection Status:\s*Protection On') {
-            Add-Check 'INFO' 'Hardware' 'Drive encryption' `
+            Add-Check 'INFO' 'Hardware' 'Drive encryption' -Id 'drive-encryption' `
                 "$sysDrive is BitLocker-encrypted. Back up the recovery key before a BIOS update, Secure Boot change or TPM clear - any of those can trigger the 48-digit prompt at boot."
         } elseif ($bdeOut -match 'Conversion Status:\s*(Encryption|Decryption) in Progress') {
-            Add-Check 'WARN' 'Hardware' 'Drive encryption' `
+            Add-Check 'WARN' 'Hardware' 'Drive encryption' -Id 'drive-encryption' `
                 "$sysDrive is mid-conversion. Let it finish before a firmware update or a TPM change."
         } else {
-            Add-Check 'INFO' 'Hardware' 'Drive encryption' `
+            Add-Check 'INFO' 'Hardware' 'Drive encryption' -Id 'drive-encryption' `
                 "$sysDrive is not encrypted - no recovery-key prompt after a BIOS update. Data is readable if the disk is removed."
         }
     }
-} catch { Add-Check 'INFO' 'Hardware' 'Drive encryption' 'Could not determine encryption state' }
+} catch { Add-Check 'INFO' 'Hardware' 'Drive encryption' 'Could not determine encryption state' -Id 'drive-encryption' }
 
 try {
     $hagsVal = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name 'HwSchMode' -ErrorAction SilentlyContinue).HwSchMode
@@ -400,21 +500,38 @@ try {
         # desktops and on Balanced for laptops and dual-CCD X3D parts; either is
         # correct for the hardware. The scheme name says which.
         $planName = if ($powerOutput -match '\((.+)\)') { $Matches[1] } else { 'Chamber' }
-        Add-Check 'PASS' 'Power' 'Power Plan' "Chamber plan active ($planName)"
+        Add-Check 'PASS' 'Power' 'Power Plan' "Chamber plan active ($planName)" -Id 'power-plan'
     }
-    elseif ($powerOutput -match 'e9a42b02') { Add-Check 'PASS' 'Power' 'Power Plan' 'Ultimate Performance active' }
+    elseif ($powerOutput -match 'e9a42b02') { Add-Check 'PASS' 'Power' 'Power Plan' 'Ultimate Performance active' -Id 'power-plan' }
     else {
         $planName = if ($powerOutput -match '\((.+)\)') { $Matches[1] } else { [string]$powerOutput }
-        Add-Check 'WARN' 'Power' 'Power Plan' "Active plan: $planName"
+        # Daily Driver leaves the power plan to Windows, so its own plan is right.
+        if ($preset -eq 'preset-daily') { Add-Check 'PASS' 'Power' 'Power Plan' "Windows plan active ($planName) - expected for Daily Driver" -Id 'power-plan' }
+        else { Add-Check 'WARN' 'Power' 'Power Plan' "Active plan: $planName" -Id 'power-plan' }
     }
-} catch { Add-Check 'WARN' 'Power' 'Power Plan' 'Could not query active scheme' }
+} catch { Add-Check 'WARN' 'Power' 'Power Plan' 'Could not query active scheme' -Id 'power-plan' }
 
 try {
     $defenderService = Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue
-    if (-not $defenderService) { Add-Check 'DISABLED' 'Security' 'Defender' 'WinDefend service not present' }
-    elseif ($defenderService.Status -ne 'Running') { Add-Check 'DISABLED' 'Security' 'Defender' "Service status: $($defenderService.Status)" }
-    else { Add-Check 'INFO' 'Security' 'Defender' 'Running' }
-} catch { Add-Check 'WARN' 'Security' 'Defender' 'Could not query Defender state' }
+    if (-not $defenderService) { Add-Check 'DISABLED' 'Security' 'Defender' 'WinDefend service not present' -Id 'defender' }
+    elseif ($defenderService.Status -ne 'Running') { Add-Check 'DISABLED' 'Security' 'Defender' "Service status: $($defenderService.Status)" -Id 'defender' }
+    else { Add-Check 'INFO' 'Security' 'Defender' 'Running' -Id 'defender' }
+} catch { Add-Check 'WARN' 'Security' 'Defender' 'Could not query Defender state' -Id 'defender' }
+
+# Windows Update: paused or not. Reported, never graded - the same value is
+# written by the playbook's pause option and by the Pause button in Settings.
+try {
+    $wuItem = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings' -Name 'PauseUpdatesExpiryTime' -ErrorAction SilentlyContinue
+    $wuExpiry = if ($wuItem) { [string]$wuItem.PauseUpdatesExpiryTime } else { '' }
+    $wuUntil = [datetime]::MinValue
+    $wuStyles = [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal
+    if ($wuExpiry -and [datetime]::TryParse($wuExpiry, [Globalization.CultureInfo]::InvariantCulture, $wuStyles, [ref]$wuUntil) -and
+        $wuUntil -gt (Get-Date).ToUniversalTime()) {
+        Add-Check 'INFO' 'Security' 'Windows Update' "Paused until $($wuUntil.ToString('yyyy-MM-dd')). No security fixes arrive while paused. Resume in Settings > Windows Update." -Id 'windows-update'
+    } else {
+        Add-Check 'INFO' 'Security' 'Windows Update' 'Not paused. Updates install normally.' -Id 'windows-update'
+    }
+} catch { Add-Check 'INFO' 'Security' 'Windows Update' 'Could not read the pause state' -Id 'windows-update' }
 
 # --- Setup checks the playbook cannot make for you ---------------------------
 # Hardware- and firmware-specific, so these are reported with the fix rather
@@ -638,4 +755,61 @@ try {
     Write-Host "  WARN: Could not write results: $($_.Exception.Message)" -ForegroundColor Yellow
 }
 
+# --- Hub data -----------------------------------------------------------------
+# C:\ChamberTech\verify.js is what the ChamberTech Hub page shows under "Check
+# my PC". Every check that did not pass plus every check with an Id, capped so
+# the file stays small. No computer name and no user name: the page is readable
+# by every account on the PC.
+try {
+    $hubDir = 'C:\ChamberTech'
+    if (Test-Path -LiteralPath $hubDir) {
+        $hubChecks = @(@(
+            @($checks | Where-Object { $_.Id }) +
+            @($checks | Where-Object { -not $_.Id -and $_.Status -eq 'FAIL' }) +
+            @($checks | Where-Object { -not $_.Id -and $_.Status -eq 'WARN' }) +
+            @($checks | Where-Object { -not $_.Id -and $_.Status -notin @('PASS', 'FAIL', 'WARN') })
+        ) | Select-Object -First 150)
+        # Error text can carry a profile path; nothing else here names a person.
+        $scrub = {
+            param([string]$Text)
+            $Text = $Text -replace '(?i)\b[A-Z]:\\Users\\[^\\\s"'']+', '%USERPROFILE%'
+            if ($env:COMPUTERNAME) { $Text = $Text -creplace [regex]::Escape($env:COMPUTERNAME), 'this PC' }
+            $Text
+        }
+        $hubList = @($hubChecks | ForEach-Object {
+            [ordered]@{
+                Status   = $_.Status
+                Category = $_.Category
+                Label    = (& $scrub $_.Label)
+                Detail   = (& $scrub $_.Detail)
+                Id       = $_.Id
+            }
+        })
+        $hubData = [ordered]@{
+            timestamp = (Get-Date).ToString('o')
+            summary   = [ordered]@{ total = @($checks).Count; failed = $failCount; warnings = $warnCount }
+            checks    = $hubList
+        }
+        $hubJs = 'window.CHAMBER_VERIFY = ' + ($hubData | ConvertTo-Json -Depth 4 -Compress) + ';'
+        Set-Content -LiteralPath (Join-Path $hubDir 'verify.js') -Value $hubJs -Encoding UTF8
+    }
+} catch {
+    Write-Host "  WARN: Could not update the ChamberTech Hub results: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+
 Write-Host ''
+
+# This script is elevated, and a browser started from here would be too.
+# explorer.exe hands the file to the signed-in user's own shell instead.
+if ($OpenHub) {
+    try {
+        $hubPage = 'C:\ChamberTech\PostInstall\Welcome.html'
+        if (Test-Path -LiteralPath $hubPage) {
+            Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList "`"$hubPage`""
+            Write-Host '  Opening the ChamberTech Hub with these results...' -ForegroundColor DarkGray
+            Write-Host ''
+        }
+    } catch {
+        Write-Host "  WARN: Could not open the ChamberTech Hub: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}

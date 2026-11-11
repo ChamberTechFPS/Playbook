@@ -3,13 +3,46 @@ name: Build and Release Playbook
 on:
   push:
     tags: ['v*']
+    # The 2.0 beta branch builds on every push so the checks below run before
+    # anything is tagged. Non-tag builds upload an artifact and release nothing.
+    branches: ['v2.0-beta']
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  # Every script here runs under Windows PowerShell 5.1 on the user's PC, most of
+  # them unattended. This parses each one with that exact engine, so a syntax
+  # error - or PowerShell 7 syntax 5.1 does not have - fails here instead of
+  # halfway through someone's setup. It checks that scripts parse, not that
+  # they behave: that still needs a VM run.
+  powershell-syntax:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse every script with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $failed = $false
+          $scripts = Get-ChildItem -Path Executables, PostInstall, tools -Recurse -Filter *.ps1
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$parseErrors)
+            foreach ($parseError in $parseErrors) {
+              Write-Host "::error file=$($script.FullName),line=$($parseError.Extent.StartLineNumber)::$($parseError.Message)"
+              $failed = $true
+            }
+          }
+          Write-Host "Parsed $(@($scripts).Count) scripts."
+          if ($failed) { exit 1 }
+
   build:
+    needs: powershell-syntax
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -84,6 +117,8 @@ jobs:
               Executables/Disable-BitLockerEncryption.ps1 \
               Images/chrome.png \
               Images/brave.png \
+              Images/preset-competitive.png \
+              Images/preset-daily.png \
               PostInstall/Welcome.html \
               PostInstall/Verify/Verify-Chamber.ps1; do
             if ! grep -qF "$required" /tmp/apbx-listing.txt; then

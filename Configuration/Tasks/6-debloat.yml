@@ -2,11 +2,24 @@ title: Debloat
 actions:
   - !status: {status: 'Step 5 of 8: Removing preinstalled clutter apps'}
 
+  # One call per preset; exactly one runs. Competitive removes everything on the
+  # list. Daily Driver passes -KeepEverydayApps, which keeps Outlook, Teams,
+  # Phone Link, the media apps, Family/People/To Do, Sticky Notes, Alarms and
+  # Clock, Quick Assist and OneDrive.
   - !cmd:
       exeDir: true
       runas: currentUserElevated
       command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Invoke-BalancedDebloat.ps1"'
       wait: true
+      option: 'preset-competitive'
+      errorAction: Log
+
+  - !cmd:
+      exeDir: true
+      runas: currentUserElevated
+      command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Invoke-BalancedDebloat.ps1" -KeepEverydayApps'
+      wait: true
+      option: 'preset-daily'
       errorAction: Log
 
   # OneDrive installs itself per user, at each account's first sign-in, from this
@@ -14,18 +27,22 @@ actions:
   # and the script above runs as SYSTEM, so there is nothing for it to uninstall;
   # deleting the value here is what keeps OneDrive off the accounts created later.
   # AME applies HKCU actions to the Default profile as well as existing users.
+  # Competitive preset only: Daily Driver keeps OneDrive.
   - !registryValue:
       path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
       value: 'OneDriveSetup'
       operation: delete
+      option: 'preset-competitive'
 
   # Windows Update's orchestrator reinstalls Outlook and Dev Home after they are
   # removed: UScheduler_Oobe holds the pending install, and workCompleted=1
   # marks the scheduled job as already done. Same approach as AtlasOS. Both
-  # apps can still be installed from the Microsoft Store.
+  # apps can still be installed from the Microsoft Store. The two Outlook
+  # actions are Competitive preset only, because Daily Driver keeps Outlook.
   - !registryKey:
       path: 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\Orchestrator\UScheduler_Oobe\OutlookUpdate'
       operation: delete
+      option: 'preset-competitive'
 
   - !registryKey:
       path: 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\Orchestrator\UScheduler_Oobe\DevHomeUpdate'
@@ -36,6 +53,7 @@ actions:
       value: 'workCompleted'
       type: REG_DWORD
       data: '1'
+      option: 'preset-competitive'
 
   - !registryValue:
       path: 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Orchestrator\UScheduler\DevHomeUpdate'

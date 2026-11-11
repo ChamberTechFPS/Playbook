@@ -1,13 +1,14 @@
 {
   "schema": 1,
-  "generatedUtc": "2026-10-22T15:58:53Z",
+  "generatedUtc": "2026-11-11T04:18:30Z",
   "registryValues": [
     {
       "source": "1-power.yml",
       "path": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
       "value": "PowerThrottlingOff",
       "type": "REG_DWORD",
-      "data": "1"
+      "data": "1",
+      "option": "preset-competitive"
     },
     {
       "source": "3-services.yml",
@@ -98,21 +99,24 @@
       "path": "HKLM\\SYSTEM\\CurrentControlSet\\Control",
       "value": "WaitToKillServiceTimeout",
       "type": "REG_SZ",
-      "data": "1500"
+      "data": "1500",
+      "option": "preset-competitive"
     },
     {
       "source": "4-registry.yml",
       "path": "HKCU\\Control Panel\\Desktop",
       "value": "HungAppTimeout",
       "type": "REG_SZ",
-      "data": "2000"
+      "data": "2000",
+      "option": "preset-competitive"
     },
     {
       "source": "4-registry.yml",
       "path": "HKCU\\Control Panel\\Desktop",
       "value": "WaitToKillAppTimeout",
       "type": "REG_SZ",
-      "data": "2000"
+      "data": "2000",
+      "option": "preset-competitive"
     },
     {
       "source": "4-registry.yml",
@@ -126,28 +130,32 @@
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects",
       "value": "VisualFXSetting",
       "type": "REG_DWORD",
-      "data": "2"
+      "data": "2",
+      "option": "preset-competitive"
     },
     {
       "source": "4-registry.yml",
       "path": "HKCU\\Control Panel\\Desktop",
       "value": "UserPreferencesMask",
       "type": "REG_BINARY",
-      "data": "9012038010000000"
+      "data": "9012038010000000",
+      "option": "preset-competitive"
     },
     {
       "source": "4-registry.yml",
       "path": "HKCU\\Control Panel\\Desktop",
       "value": "MenuShowDelay",
       "type": "REG_SZ",
-      "data": "0"
+      "data": "0",
+      "option": "preset-competitive"
     },
     {
       "source": "4-registry.yml",
       "path": "HKCU\\Control Panel\\Desktop\\WindowMetrics",
       "value": "MinAnimate",
       "type": "REG_SZ",
-      "data": "0"
+      "data": "0",
+      "option": "preset-competitive"
     },
     {
       "source": "4-registry.yml",
@@ -515,7 +523,8 @@
       "path": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Orchestrator\\UScheduler\\OutlookUpdate",
       "value": "workCompleted",
       "type": "REG_DWORD",
-      "data": "1"
+      "data": "1",
+      "option": "preset-competitive"
     },
     {
       "source": "6-debloat.yml",
@@ -647,21 +656,24 @@
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
       "value": "TaskbarAl",
       "type": "REG_DWORD",
-      "data": "0"
+      "data": "0",
+      "option": "preset-competitive"
     },
     {
       "source": "8-configure-windows.yml",
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
       "value": "ShowTaskViewButton",
       "type": "REG_DWORD",
-      "data": "0"
+      "data": "0",
+      "option": "preset-competitive"
     },
     {
       "source": "8-configure-windows.yml",
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
       "value": "SearchboxTaskbarMode",
       "type": "REG_DWORD",
-      "data": "0"
+      "data": "0",
+      "option": "preset-competitive"
     },
     {
       "source": "8-configure-windows.yml",
@@ -680,30 +692,41 @@
     {
       "source": "8-configure-windows.yml",
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
-      "value": "HideFileExt",
+      "value": "ShowCopilotButton",
       "type": "REG_DWORD",
       "data": "0"
     },
     {
       "source": "8-configure-windows.yml",
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+      "value": "HideFileExt",
+      "type": "REG_DWORD",
+      "data": "0",
+      "option": "preset-competitive"
+    },
+    {
+      "source": "8-configure-windows.yml",
+      "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
       "value": "Hidden",
       "type": "REG_DWORD",
-      "data": "1"
+      "data": "1",
+      "option": "preset-competitive"
     },
     {
       "source": "8-configure-windows.yml",
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
       "value": "LaunchTo",
       "type": "REG_DWORD",
-      "data": "1"
+      "data": "1",
+      "option": "preset-competitive"
     },
     {
       "source": "8-configure-windows.yml",
       "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization",
       "value": "NoLockScreen",
       "type": "REG_DWORD",
-      "data": "1"
+      "data": "1",
+      "option": "preset-competitive"
     },
     {
       "source": "8-configure-windows.yml",
@@ -731,35 +754,32 @@
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
       "value": "AppsUseLightTheme",
       "type": "REG_DWORD",
-      "data": "0"
+      "data": "0",
+      "option": "preset-competitive"
     },
     {
       "source": "8-configure-windows.yml",
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
       "value": "SystemUsesLightTheme",
       "type": "REG_DWORD",
-      "data": "0"
+      "data": "0",
+      "option": "preset-competitive"
     },
     {
       "source": "8-configure-windows.yml",
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
       "value": "EnableTransparency",
       "type": "REG_DWORD",
-      "data": "0"
+      "data": "0",
+      "option": "preset-competitive"
     },
     {
       "source": "8-configure-windows.yml",
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
       "value": "SnapAssist",
       "type": "REG_DWORD",
-      "data": "0"
-    },
-    {
-      "source": "8-configure-windows.yml",
-      "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
-      "value": "ShowCopilotButton",
-      "type": "REG_DWORD",
-      "data": "0"
+      "data": "0",
+      "option": "preset-competitive"
     },
     {
       "source": "8-configure-windows.yml",
@@ -871,7 +891,8 @@
     {
       "source": "6-debloat.yml",
       "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
-      "value": "OneDriveSetup"
+      "value": "OneDriveSetup",
+      "option": "preset-competitive"
     },
     {
       "source": "7-security.yml",
@@ -1067,12 +1088,6 @@
     "flags": [
       {
         "source": "2-bcd.yml",
-        "flag": "tscsyncpolicy",
-        "expected": "Enhanced",
-        "tolerant": true
-      },
-      {
-        "source": "2-bcd.yml",
         "flag": "bootux",
         "expected": "disabled",
         "tolerant": true
@@ -1090,18 +1105,12 @@
   ],
   "debloat": {
     "balanced": [
-      "Microsoft.OutlookForWindows",
-      "microsoft.windowscommunicationsapps",
       "Microsoft.MicrosoftSolitaireCollection",
-      "MSTeams",
-      "MicrosoftTeams",
-      "Microsoft.MicrosoftTeams",
       "Clipchamp.Clipchamp",
       "Microsoft.Copilot",
       "Microsoft.Windows.Ai.Copilot.Provider",
       "MicrosoftWindows.Client.WebExperience",
       "Microsoft.WidgetsPlatformRuntime",
-      "Microsoft.YourPhone",
       "Microsoft.BingNews",
       "Microsoft.BingWeather",
       "Microsoft.BingSearch",
@@ -1110,12 +1119,6 @@
       "Microsoft.WindowsFeedbackHub",
       "Microsoft.GetHelp",
       "Microsoft.Getstarted",
-      "Microsoft.ZuneVideo",
-      "Microsoft.ZuneMusic",
-      "Microsoft.WindowsSoundRecorder",
-      "MicrosoftCorporationII.MicrosoftFamily",
-      "Microsoft.People",
-      "Microsoft.Todos",
       "Microsoft.PowerAutomateDesktop",
       "Microsoft.Whiteboard",
       "Microsoft.WindowsMaps",
@@ -1129,7 +1132,21 @@
       "Microsoft.LinkedIn",
       "Microsoft.SkypeApp",
       "Microsoft.549981C3F5F10",
-      "Microsoft.MixedReality.Portal",
+      "Microsoft.MixedReality.Portal"
+    ],
+    "everyday": [
+      "Microsoft.OutlookForWindows",
+      "microsoft.windowscommunicationsapps",
+      "MSTeams",
+      "MicrosoftTeams",
+      "Microsoft.MicrosoftTeams",
+      "Microsoft.YourPhone",
+      "Microsoft.ZuneVideo",
+      "Microsoft.ZuneMusic",
+      "Microsoft.WindowsSoundRecorder",
+      "MicrosoftCorporationII.MicrosoftFamily",
+      "Microsoft.People",
+      "Microsoft.Todos",
       "Microsoft.MicrosoftStickyNotes",
       "Microsoft.WindowsAlarms",
       "MicrosoftCorporationII.QuickAssist"
@@ -1149,7 +1166,8 @@
       "action": "registryKey",
       "props": {
         "path": "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\Orchestrator\\UScheduler_Oobe\\OutlookUpdate",
-        "operation": "delete"
+        "operation": "delete",
+        "option": "preset-competitive"
       }
     },
     {
