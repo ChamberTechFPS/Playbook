@@ -104,6 +104,70 @@ actions:
       type: REG_DWORD
       data: '0'
 
+  # Settings > Privacy & security > Text and image generation: the device-wide
+  # switch ("Windows and anyone using this device"). Off means no app can use
+  # the on-device generative AI models. Not a policy, so the toggle stays
+  # usable in Settings.
+  - !status: {status: 'Step 4 of 8: Turning off text and image generation'}
+
+  - !registryValue:
+      path: 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\systemAIModels'
+      value: 'Value'
+      type: REG_SZ
+      data: 'Deny'
+
+  # Settings > Privacy & security > Inking & typing personalization: the
+  # custom inking and typing dictionary built from typing and handwriting
+  # history. These four are what the Settings toggle writes.
+  - !status: {status: 'Step 4 of 8: Turning off the typing dictionary'}
+
+  - !registryValue:
+      path: 'HKCU\Software\Microsoft\InputPersonalization'
+      value: 'RestrictImplicitInkCollection'
+      type: REG_DWORD
+      data: '1'
+
+  - !registryValue:
+      path: 'HKCU\Software\Microsoft\InputPersonalization'
+      value: 'RestrictImplicitTextCollection'
+      type: REG_DWORD
+      data: '1'
+
+  - !registryValue:
+      path: 'HKCU\Software\Microsoft\InputPersonalization\TrainedDataStore'
+      value: 'HarvestContacts'
+      type: REG_DWORD
+      data: '0'
+
+  - !registryValue:
+      path: 'HKCU\Software\Microsoft\Personalization\Settings'
+      value: 'AcceptedPrivacyPolicy'
+      type: REG_DWORD
+      data: '0'
+
+  # Settings > Privacy & security > Search: search history on this device, and
+  # "Search my accounts" for Microsoft and work or school accounts. Local file
+  # and app search is unaffected.
+  - !status: {status: 'Step 4 of 8: Turning off search history and account search'}
+
+  - !registryValue:
+      path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+      value: 'IsDeviceSearchHistoryEnabled'
+      type: REG_DWORD
+      data: '0'
+
+  - !registryValue:
+      path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+      value: 'IsMSACloudSearchEnabled'
+      type: REG_DWORD
+      data: '0'
+
+  - !registryValue:
+      path: 'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+      value: 'IsAADCloudSearchEnabled'
+      type: REG_DWORD
+      data: '0'
+
   - !status: {status: 'Step 4 of 8: Turning off tips, ads and suggested apps'}
 
   # Suggested apps in Start, and silent installs of promoted apps.

@@ -255,6 +255,14 @@ $RegistryDefaults = @{
     'HKCU\Software\Policies\Microsoft\Windows\Explorer|DisableSearchBoxSuggestions' = @{ Action = 'Delete' }
     'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced|Start_IrisRecommendations'  = @{ Action = 'Delete' }
     'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced|Start_AccountNotifications' = @{ Action = 'Delete' }
+    'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\systemAIModels|Value' = @{ Action = 'Set'; Data = 'Allow'; Type = 'String' }
+    'HKCU\Software\Microsoft\InputPersonalization|RestrictImplicitInkCollection'   = @{ Action = 'Set'; Data = 0; Type = 'DWord' }
+    'HKCU\Software\Microsoft\InputPersonalization|RestrictImplicitTextCollection'  = @{ Action = 'Set'; Data = 0; Type = 'DWord' }
+    'HKCU\Software\Microsoft\InputPersonalization\TrainedDataStore|HarvestContacts' = @{ Action = 'Set'; Data = 1; Type = 'DWord' }
+    'HKCU\Software\Microsoft\Personalization\Settings|AcceptedPrivacyPolicy'      = @{ Action = 'Set'; Data = 1; Type = 'DWord' }
+    'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings|IsDeviceSearchHistoryEnabled' = @{ Action = 'Set'; Data = 1; Type = 'DWord' }
+    'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings|IsMSACloudSearchEnabled'      = @{ Action = 'Set'; Data = 1; Type = 'DWord' }
+    'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings|IsAADCloudSearchEnabled'      = @{ Action = 'Set'; Data = 1; Type = 'DWord' }
     # ContentDeliveryManager: an absent value means Windows' default (on), so delete
     # rather than assert a number.
     'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager|SystemPaneSuggestionsEnabled'     = @{ Action = 'Delete' }

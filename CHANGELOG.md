@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com); versions follow [
 
 ## [Unreleased]
 
+## [1.3.5] - 2026-11-11
+
+### Changed
+- **Four more privacy switches in Settings are turned off.** Phase 4 (`5-privacy.yml`) now writes the same values the Settings toggles do. They are not policies, so each toggle stays usable afterwards:
+  - *Privacy & security > Text and image generation*: the device-wide switch (`CapabilityAccessManager\ConsentStore\systemAIModels` `Value` = `Deny`). Apps can no longer use the on-device generative AI models.
+  - *Privacy & security > Inking & typing personalization*: the custom inking and typing dictionary (`InputPersonalization` `RestrictImplicitInkCollection` and `RestrictImplicitTextCollection` = 1, `HarvestContacts` = 0, `Personalization\Settings` `AcceptedPrivacyPolicy` = 0).
+  - *Privacy & security > Search*: search history on this device (`IsDeviceSearchHistoryEnabled` = 0) and *Search my accounts* for Microsoft and work or school accounts (`IsMSACloudSearchEnabled` and `IsAADCloudSearchEnabled` = 0). Local file and app search is unaffected.
+- The verification manifest lists all eight values, so `Verify-Chamber.ps1` checks them and `Complete-ChamberSetup.ps1` re-applies them after an injected OOBE.
+
 ### Fixed
 - **Turning VBS and Memory Integrity off no longer reads as a free performance win.** The option stays, and it still ships unticked. Its label and description now say Valorant (Riot Vanguard) may refuse to start with Memory Integrity off (VAN: RESTRICTION) and that FACEIT may refuse to run without VBS. `Verify-Chamber.ps1` reports VBS off as a warning with that anti-cheat impact. It used to say "Disabled - good for performance". WSL2, Windows Sandbox and Docker Desktop are still listed as broken by the option.
 - **Verify checks TPM 2.0 and IOMMU, not only Secure Boot.** `playbook.conf` already said Secure Boot and TPM 2.0 are checked by `Verify-Chamber.ps1`. TPM was not. The script now reads TPM 2.0 from `Win32_Tpm` and IOMMU (Intel VT-d / AMD-Vi) the way Windows reports it: Device Guard "DMA protection". Both are read-only, same as Secure Boot. FACEIT requires all three plus VBS; Vanguard requires Secure Boot, TPM 2.0, and can block Valorant when Memory Integrity is off.
@@ -13,6 +22,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com); versions follow [
 ### Rollback
 - VBS and Memory Integrity: leave the option unticked, or set `EnableVirtualizationBasedSecurity` and `RequirePlatformSecurityFeatures` back to 1 and Memory Integrity `Enabled` back to 1, then reboot. `Restore-Chamber.ps1` does this.
 - `DisablePagingExecutive`: set it to 0, or delete the value, then reboot. `Restore-Chamber.ps1` sets 0. A pre-install snapshot restores whatever was there before, including an absent value.
+- Text and image generation, the typing dictionary, search history and Search my accounts: turn each back on in Settings > Privacy & security. `Restore-Chamber.ps1` sets the Windows defaults (`Allow`, 0/0/1/1, and 1 for the three search values).
 
 ## [1.3.3] - 2026-10-25
 
