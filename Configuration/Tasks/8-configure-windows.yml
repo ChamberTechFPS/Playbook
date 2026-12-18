@@ -96,21 +96,24 @@ actions:
       type: REG_DWORD
       data: '1'
 
-  - !status: {status: 'Step 7 of 8: Turning off accessibility shortcut pop-ups'}
+  - !status: {status: 'Step 7 of 8: Turning off accessibility shortcut pop-ups', option: 'tune-keys'}
 
   - !registryValue:
+      option: 'tune-keys'
       path: 'HKCU\Control Panel\Accessibility\StickyKeys'
       value: 'Flags'
       type: REG_SZ
       data: '506'
 
   - !registryValue:
+      option: 'tune-keys'
       path: 'HKCU\Control Panel\Accessibility\ToggleKeys'
       value: 'Flags'
       type: REG_SZ
       data: '58'
 
   - !registryValue:
+      option: 'tune-keys'
       path: 'HKCU\Control Panel\Accessibility\Keyboard Response'
       value: 'Flags'
       type: REG_SZ

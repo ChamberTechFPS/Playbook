@@ -1,0 +1,157 @@
+﻿<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>Chamber · Match Ready</title>
+<style>
+*{box-sizing:border-box}body{max-width:940px;margin:auto;background:#101017;color:#efeff8;font:16px/1.55 system-ui;padding:4vw}
+h1{font-size:clamp(36px,6vw,66px);letter-spacing:-.05em;margin:0}h2{margin:0 0 12px;font-size:21px}
+section{margin:18px 0;padding:24px;border:1px solid #373744;background:#191922;border-radius:16px}
+label{display:block;margin:10px 0}input,select,button{font:inherit;color:inherit;background:#252533;border:1px solid #55556a;padding:8px;border-radius:6px;max-width:100%;accent-color:#ad91ff}
+button{cursor:pointer}button:hover{background:#59448d}b,output,a{color:#c2acff}
+output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px}p,small{color:#bbbaca}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}.grid input{width:100%}
+</style>
+<main>
+<b>CHAMBER / 1.4 BETA</b><h1>Match Ready</h1>
+<p>Offline workspace · Preferences stay in memory until exported. No game settings are changed.</p>
+<section><h2>Player setup</h2>
+<label>Game type <select id="game"></select></label>
+<div id="fields" class="grid"></div>
+<button id="save">Export preferences</button>
+<label>Load preferences <input type="file" id="load" accept=".json"></label><output id="message"></output>
+</section>
+<section><h2>Practice session</h2><div id="tasks"></div><output id="progress"></output>
+<p>These are manual confirmations. Run Verify separately and resolve any failures before playing.</p>
+<button id="sound">Play left then right</button> <button id="pad">Read controllers</button>
+<output id="devices"></output>
+</section>
+<section><h2>Compare stations</h2>
+<p>Run START-HERE option 1 on each PC. Choose a reference verify-*.json from %ProgramData%\ChamberPostInstall\logs, then add reports from other PCs. Review warnings individually.</p>
+<label>Reference <input type="file" id="base" accept=".json"></label>
+<label>Stations <input type="file" id="others" multiple accept=".json"></label>
+<button id="compare">Compare reports</button><output id="diff"></output>
+</section>
+<section><h2>Frame pacing</h2>
+<p>Load a comma, tab or semicolon separated capture with a FrameTime, MsBetweenPresents or Frametime (ms) column in milliseconds. Use one process per file. Compare warmed runs on identical game, Windows and driver builds.</p>
+<label>Target FPS <input id="fps" type="number" min="1" max="2000" value="240"></label>
+<input type="file" id="csv" multiple accept=".csv"><button id="analyze">Analyze</button><output id="results"></output>
+</section>
+<a href="Welcome.html">Driver setup</a>
+</main>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+const modes={
+ 'Competitive FPS':['Check crosshair, scaling, sensitivity and frame cap','Test fast mouse sweeps at the selected polling rate','Join a protected practice server'],
+ 'Battle royale':['Finish shader preparation','Replay a busy endgame and check frame pacing','Confirm in-game packet loss and voice chat'],
+ 'MOBA / RTS':['Check edge scrolling and control groups','Replay a team fight and test camera movement'],
+ 'Rocket League':['Check one input per pad, deadzones and full trigger range','Play a fixed replay at the preferred cap'],
+ 'Fighting games':['Test independent P1 and P2 controls and reconnect both','Check pacing at the game’s required frame rate'],
+ 'Sim racing':['Calibrate steering, pedals and force feedback','Drive a crowded grid and check USB stability'],
+ 'Broadcast':['Confirm separate game and team audio routing','Record and replay a short clip under load'],
+ 'Tournament':['Compare station against reference','Confirm event software approval and join practice server','Check spare peripherals and handoff procedure']
+}
+const labels=['Title and build','Resolution and Hz','Scaling and sync','Frame cap','DPI and polling rate','Sensitivity','Binds and crosshair','Headset and mic','Controller settings']
+const fields=labels.map(name=>{
+ const label=document.createElement('label'),input=document.createElement('input')
+ label.textContent=name
+ label.append(input)
+ el('fields').append(label)
+ return input
+})
+for(const name of Object.keys(modes)) el('game').add(new Option(name,name))
+function reset(){
+ const list=el('tasks')
+ list.replaceChildren()
+ const items=['Review Verify results and pending restarts','Confirm in-game display mode and controls','Check headset channels, microphone playback and push-to-talk',...modes[el('game').value]]
+ function update(){
+  const count=items.length-list.querySelectorAll(':checked').length
+  el('progress').textContent=count?count+' checks remaining':'Manual checks complete'
+ }
+ for(const item of items){
+  const label=document.createElement('label'),box=document.createElement('input')
+  box.type='checkbox'
+  box.onchange=update
+  label.append(box,' '+item)
+  list.append(label)
+ }
+ update()
+}
+el('game').onchange=reset
+el('fields').oninput=reset
+reset()
+el('save').onclick=()=>{
+ const a=document.createElement('a')
+ a.download='Chamber-player.json'
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,game:el('game').value,preferences:Object.fromEntries(labels.map((k,i)=>[k,fields[i].value]))},null,2)]))
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+function action(id,out,fn,event='onclick'){
+ el(id)[event]=async()=>{
+  try{el(out).textContent=await fn()}
+  catch(e){el(out).textContent='Could not complete. '+e.message}
+ }
+}
+async function json(file){
+ if(!file) throw Error('Select a JSON file.')
+ return JSON.parse(await file.text())
+}
+action('load','message',async()=>{
+ const data=await json(el('load').files[0])
+ if(data.version!==1||!Object.hasOwn(modes,data.game)||!labels.every(k=>typeof data.preferences?.[k]==='string')) throw Error('Invalid player file.')
+ el('game').value=data.game
+ fields.forEach((f,i)=>f.value=data.preferences[labels[i]])
+ reset()
+ return 'Preferences loaded. Confirm them in game.'
+},'onchange')
+action('sound','devices',async()=>{
+ const ctx=new AudioContext()
+ await ctx.resume()
+ for(const side of [-1,1]){
+  const tone=ctx.createOscillator(),gain=ctx.createGain(),pan=ctx.createStereoPanner()
+  gain.gain.value=.035
+  pan.pan.value=side
+  tone.connect(gain).connect(pan).connect(ctx.destination)
+  const start=ctx.currentTime+(side+1)*.45
+  tone.start(start)
+  tone.stop(start+.4)
+ }
+ setTimeout(()=>ctx.close(),1800)
+ return 'Listen for left, then right on the browser output.'
+})
+action('pad','devices',()=>Array.from(navigator.getGamepads()).filter(Boolean).map(p=>
+ 'Slot '+(p.index+1)+' · '+p.id+' · axes '+p.axes.map(x=>x.toFixed(2)).join(', ')+' · buttons down '+p.buttons.filter(b=>b.pressed).length
+).join('\n')||'Press a button on the controller and retry. Confirm in game if unavailable.')
+function station(r){
+ if(!Array.isArray(r.checks)||!r.summary||!r.os) throw Error('Expected a verification report.')
+ return {Windows:r.os.build,CPU:r.cpu,drivers:r.graphicsDrivers?.map(d=>d.Name+' '+d.DriverVersion).sort(),
+ Chamber:r.deploymentReceipt?.chamberVersion,options:r.deploymentReceipt?.selectedOptions?.slice().sort(),
+ display:r.checks.filter(c=>c.Label.startsWith('Refresh rate')).map(c=>c.Label+' '+c.Detail).sort()}
+}
+action('compare','diff',async()=>{
+ const ref=await json(el('base').files[0]),base=station(ref),lines=[]
+ for(const r of [ref,...await Promise.all(Array.from(el('others').files,json))]){
+  const state=station(r)
+  const diff=Object.keys(base).filter(k=>base[k]==null||state[k]==null||(k!=="options"&&(!base[k].length||!state[k].length))||JSON.stringify(base[k])!==JSON.stringify(state[k]))
+  lines.push(r.computerName+' · '+r.summary.failed+' failed, '+r.summary.warnings+' warnings · '+(diff.length?'Different or unknown: '+diff.join(', '):'Compared fields match'))
+ }
+ return lines.join('\n')
+})
+function analyze(text,fps){
+ const [header,...rows]=text.trim().split(/\r?\n/)
+ const sep=header.includes(';')?';':header.includes('\t')?'\t':','
+ const col=header.split(sep).findIndex(h=>/^(frametime(\(ms\)|ms)?|msbetweenpresents)$/i.test(h.replace(/["\s]/g,'')))
+ if(col<0) throw Error('Missing frame-time column.')
+ const ms=rows.filter(x=>x.trim()).map(row=>Number(row.split(sep)[col]?.replace(/"/g,'').replace(',','.'))).sort((a,b)=>a-b)
+ if(!ms.length||ms.some(x=>!Number.isFinite(x)||x<=0)) throw Error('Invalid frame times.')
+ const pct=p=>ms[Math.ceil(ms.length*p)-1].toFixed(2)
+ return (1000*ms.length/ms.reduce((a,b)=>a+b,0)).toFixed(1)+' FPS · median / p95 / p99 '+[.5,.95,.99].map(pct).join(' / ')+' ms · '+ms.filter(x=>x>1000/fps).length+'/'+ms.length+' over budget'
+}
+action('analyze','results',async()=>{
+ const fps=Number(el('fps').value),lines=[]
+ if(!el('fps').checkValidity()||!fps||!el('csv').files.length) throw Error('Select captures and a valid target.')
+ for(const f of el('csv').files) lines.push(f.name+' · '+analyze(await f.text(),fps))
+ return lines.join('\n')
+})
+</script></html>

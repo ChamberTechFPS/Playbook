@@ -71,21 +71,24 @@ actions:
       type: REG_DWORD
       data: '2'
 
-  - !status: {status: 'Step 3 of 8: Turning off mouse acceleration'}
+  - !status: {status: 'Step 3 of 8: Turning off mouse acceleration', option: 'tune-mouse'}
 
   - !registryValue:
+      option: 'tune-mouse'
       path: 'HKCU\Control Panel\Mouse'
       value: 'MouseSpeed'
       type: REG_SZ
       data: '0'
 
   - !registryValue:
+      option: 'tune-mouse'
       path: 'HKCU\Control Panel\Mouse'
       value: 'MouseThreshold1'
       type: REG_SZ
       data: '0'
 
   - !registryValue:
+      option: 'tune-mouse'
       path: 'HKCU\Control Panel\Mouse'
       value: 'MouseThreshold2'
       type: REG_SZ

@@ -148,6 +148,30 @@ actions:
   - !cmd:
       exeDir: true
       runas: currentUserElevated
+      command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Write-ChamberReceipt.ps1" -AddOption tune-keys'
+      option: 'tune-keys'
+      wait: true
+      errorAction: Log
+
+  - !cmd:
+      exeDir: true
+      runas: currentUserElevated
+      command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Write-ChamberReceipt.ps1" -AddOption tune-mouse'
+      option: 'tune-mouse'
+      wait: true
+      errorAction: Log
+
+  - !cmd:
+      exeDir: true
+      runas: currentUserElevated
+      command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Write-ChamberReceipt.ps1" -AddOption remove-launcher'
+      option: 'remove-launcher'
+      wait: true
+      errorAction: Log
+
+  - !cmd:
+      exeDir: true
+      runas: currentUserElevated
       command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Write-ChamberReceipt.ps1" -AddOption oled-safety'
       option: 'oled-safety'
       wait: true

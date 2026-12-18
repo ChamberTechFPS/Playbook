@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com); versions follow [
 
 ## [Unreleased]
 
+## [1.4.0-beta] - 2026-12-17
+
+- Added offline Match Ready, portable preference files, report comparison,
+  CSV frame pacing analysis and an optional local gateway test.
+- Added independent mouse and keyboard choices and launcher-only Xbox cleanup.
+- Verify now checks selected options and reports unknown NIC properties,
+  restart markers, audio endpoints, link speed and graphics driver versions.
+- Split NVIDIA imports and removed machine-specific GPU selection.
+- Restore keeps unrelated power plans and uses captured boot, TCP and
+  power settings where available. Old snapshots still need defaults.
+- Added Windows regression checks for profiles, receipts and restore previews.
+
 ## [1.3.5] - 2026-11-11
 
 ### Changed

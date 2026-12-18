@@ -4,6 +4,33 @@ ChamberTech Playbook is an [AME Wizard](https://ameliorated.io) playbook I built
 
 Watch the install walkthrough: [ChamberTech Playbook install tutorial](https://youtu.be/jzM9MHyzCiI)
 
+## 1.4 beta
+
+This branch uses the numeric AME version 1.4.0. The release link below
+points to published builds. Test this branch on a spare installation.
+
+Open [Match Ready](PostInstall/MatchReady.html) offline or press M in the
+post-install menu. Export preferences before closing. Loading a file fills
+in the checklist only. All practice confirmations reset on a profile change.
+Use N for a 20-probe check of the local IPv4 gateway. Unanswered ICMP
+probes alone cannot establish game packet loss.
+
+Run Verify with option 1 and compare the JSON reports from
+%ProgramData%\ChamberPostInstall\logs. Reports include device names.
+Review them before sharing. For automation, Verify-Chamber.ps1 -StrictExit
+returns 0 for no reported failures or warnings with a receipt and manifest,
+1 for failures or script errors, 2 for missing elevation and 3 for warnings
+or missing deployment data. A clean report cannot certify anti-cheat access.
+Confirm by joining a practice server.
+
+Preview restore with option 5. Missing boot and TCP data use Windows
+fallbacks, including a 30-second boot timeout. A missing saved plan uses
+Balanced. Reinstall removed apps manually. Back up NVIDIA profiles separately.
+
+Run tests/Test-Playbook.ps1 in Windows PowerShell 5.1 for offline checks.
+Before shipping, exercise both install paths and restore on a fresh Windows
+VM, including offline and missing-installer cases. Test hardware on real PCs.
+
 ## What it does
 
 - Sets a power plan based on your hardware, and tunes boot settings and background services.

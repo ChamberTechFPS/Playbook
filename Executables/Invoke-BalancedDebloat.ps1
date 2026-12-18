@@ -1,6 +1,7 @@
 #Requires -Version 5.1
 param(
     [switch]$XboxOnly,
+    [switch]$LauncherOnly,
     [switch]$ListOnly
 )
 
@@ -218,8 +219,8 @@ if ($ListOnly) {
     return
 }
 
-$targets = if ($XboxOnly) { $XboxTargets } else { $BalancedTargets }
-$scopeLabel = if ($XboxOnly) { 'Xbox optional cleanup' } else { 'balanced inbox bloat cleanup' }
+$targets = if ($LauncherOnly) { $XboxTargets[0] } elseif ($XboxOnly) { $XboxTargets } else { $BalancedTargets }
+$scopeLabel = if ($LauncherOnly) { 'Xbox launcher cleanup' } elseif ($XboxOnly) { 'Xbox optional cleanup' } else { 'balanced inbox bloat cleanup' }
 
 Write-DebloatLog "Starting Chamber $scopeLabel."
 Write-DebloatLog "Log path: $LogPath"
@@ -232,7 +233,7 @@ foreach ($target in $targets) {
     }
 }
 
-if (-not $XboxOnly) {
+if (-not ($XboxOnly -or $LauncherOnly)) {
     Remove-OneDrive
 }
 

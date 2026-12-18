@@ -431,6 +431,26 @@ if ($Snapshot) {
     $bcdDump = ''
     try { $bcdDump = (& bcdedit /enum '{current}' 2>&1) -join "`n" } catch { }
 
+    $timeout = $null
+    $tcp = @{}
+    try {
+        $mgr = (& bcdedit /enum '{bootmgr}' 2>&1) -join [Environment]::NewLine
+        if ($LASTEXITCODE -eq 0 -and $mgr -match '(?im)^\s*timeout\s+(\d+)') { $timeout = $Matches[1] }
+    } catch { }
+    try {
+        $dump = (& netsh interface tcp dump 2>&1) -join [Environment]::NewLine
+        if ($LASTEXITCODE -eq 0) {
+            foreach ($name in 'ecncapability','autotuninglevel') {
+                if ($dump -match "(?im)^\s*set global\b[^\r\n]*?\b$name\s*=\s*(\w+)") { $tcp[$name] = $Matches[1] }
+            }
+        }
+    } catch { }
+    $powerState = @{}
+    foreach ($name in 'HibernateEnabled','HiberbootEnabled') {
+        $key = if ($name -eq 'HibernateEnabled') { 'Power' } else { 'Session Manager\Power' }
+        try { $powerState[$name] = Get-ItemPropertyValue -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Control\$key" -Name $name } catch { }
+    }
+
     $installedAppx = @()
     try {
         $allTargets = @($manifest.debloat.balanced) + @($manifest.debloat.xbox)
@@ -440,7 +460,10 @@ if ($Snapshot) {
     } catch { }
 
     $snapshotObj = [ordered]@{
-        schema               = 1
+        schema               = 2
+        bootTimeout          = $timeout
+        tcpGlobal            = $tcp
+        powerState           = $powerState
         capturedUtc          = (Get-Date).ToUniversalTime().ToString('o')
         computerName         = $env:COMPUTERNAME
         userName             = $env:USERNAME
@@ -487,7 +510,7 @@ if ($Snapshot) {
 $snap = $null
 
 # An explicit -FromSnapshot wins. Otherwise fall back to the phase 0 pre-install
-# snapshot if one exists, since that is an exact restore and the defaults table
+# snapshot if one exists, since that preserves captured preferences and the defaults table
 # is only ever an approximation.
 if (-not $FromSnapshot -and -not $NoAutoSnapshot -and (Test-Path -LiteralPath $PreInstallSnapshot)) {
     $FromSnapshot = $PreInstallSnapshot
@@ -589,7 +612,21 @@ if (Test-Scope 'registry') {
     Write-Host '  --- Registry ---' -ForegroundColor DarkMagenta
     $unknown = 0
 
+    $skipInput = @()
+    $receiptPath = 'C:\ChamberTech\deployment-receipt.json'
+    if (Test-Path -LiteralPath $receiptPath) {
+        try {
+            $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
+            if ([version]$receipt.chamberVersion -ge [version]'1.4.0' -and $receipt.selectedOptions -is [array]) {
+                $skipInput = @('tune-mouse','tune-keys' | Where-Object { $receipt.selectedOptions -notcontains $_ })
+            }
+        } catch { Write-Warning 'Could not determine input selections. Review the restore preview.' }
+    }
     foreach ($entry in $manifest.registryValues) {
+        if ($entry.PSObject.Properties['option'] -and $skipInput -contains $entry.option) {
+            Add-Action 'SKIPPED' 'Registry' $entry.path 'Input tuning not selected'
+            continue
+        }
         $key = "$($entry.path)|$($entry.value)"
         $label = "$($entry.path)\$($entry.value)"
         $psPath = ConvertTo-PsRegPath $entry.path
@@ -774,67 +811,72 @@ if (Test-Scope 'services') {
     Write-Host ''
 }
 
-# --- BCD ---------------------------------------------------------------------
+# Only replay known settings and validated values. Older snapshots may omit fields.
+function Get-SavedValue {
+    param($Object, [string]$Name, $Fallback)
+    if ($null -ne $Object -and $null -ne $Object.PSObject.Properties[$Name] -and $null -ne $Object.$Name) {
+        return $Object.$Name
+    }
+    return $Fallback
+}
+
+function Invoke-PlanTool {
+    param($Group, $Label, $Tool, [string[]]$Parameters)
+    $detail = "$Tool $($Parameters -join ' ')"
+    if ($Apply) { Invoke-RestoreTool $Group $Label $detail $Tool $Parameters }
+    else { Add-Action 'PLANNED' $Group $Label $detail }
+}
+
 if (Test-Scope 'bcd') {
-    Write-Host '  --- Boot configuration ---' -ForegroundColor DarkMagenta
+    $savedBoot = Get-SavedValue $snap 'bcdCurrent' ''
     foreach ($flag in $manifest.bcd.flags) {
-        if ($Apply) {
-            Invoke-RestoreTool 'BCD' $flag.flag 'deleted - Windows default restored' 'bcdedit.exe' @('/deletevalue', $flag.flag)
+        $name = $flag.flag
+        if ($savedBoot -match "(?im)^\s*$([regex]::Escape($name))\s+([a-z0-9]+)\s*$") {
+            Invoke-PlanTool 'BCD' $name 'bcdedit.exe' @('/set', $name, $Matches[1])
         } else {
-            Add-Action 'PLANNED' 'BCD' $flag.flag 'bcdedit /deletevalue'
+            Invoke-PlanTool 'BCD' $name 'bcdedit.exe' @('/deletevalue', $name)
         }
     }
-    if ($null -ne $manifest.bcd.timeout) {
-        if ($Apply) {
-            Invoke-RestoreTool 'BCD' 'Boot timeout' "$($manifest.bcd.timeout) -> 30" 'bcdedit.exe' @('/timeout', '30')
-        } else {
-            Add-Action 'PLANNED' 'BCD' 'Boot timeout' "$($manifest.bcd.timeout) -> 30"
-        }
+    $timeout = Get-SavedValue $snap 'bootTimeout' '30'
+    if ($null -ne $manifest.bcd.timeout -and $timeout -match '^\d+$') {
+        Invoke-PlanTool 'BCD' 'Boot timeout' 'bcdedit.exe' @('/timeout', $timeout)
     }
-    Write-Host ''
 }
 
-# --- Power -------------------------------------------------------------------
 if (Test-Scope 'power') {
-    Write-Host '  --- Power ---' -ForegroundColor DarkMagenta
-    if ($Apply) {
-        Invoke-RestoreTool 'Power' 'Default power schemes' 'powercfg -restoredefaultschemes (Balanced is now active)' 'powercfg.exe' @('-restoredefaultschemes')
-        # -restoredefaultschemes normally removes the Chamber scheme already.
-        if ((Invoke-NativeTool -FilePath 'powercfg.exe' -Arguments @('-delete', $ChamberSchemeGuid)).ExitCode -eq 0) {
-            Add-Action 'RESTORED' 'Power' 'Chamber power scheme' 'deleted'
-        } else {
-            Add-Action 'SKIPPED' 'Power' 'Chamber power scheme' 'already gone'
-        }
-        Invoke-RestoreTool 'Power' 'Hibernation' 're-enabled' 'powercfg.exe' @('-h', 'on')
-        # Set-ChamberPowerPlan.ps1 turns Fast Startup off directly on laptops
-        # (desktops lose it with the hiberfile). 1 is the Windows default.
-        try {
-            Set-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -Name 'HiberbootEnabled' -Value 1 -Type DWord -ErrorAction Stop
-            Add-Action 'RESTORED' 'Power' 'Fast Startup' 're-enabled'
-        } catch { Add-Action 'FAILED' 'Power' 'Fast Startup' $_.Exception.Message }
-        foreach ($pair in @(@('monitor-timeout-ac', 10), @('standby-timeout-ac', 30), @('disk-timeout-ac', 20), @('disk-timeout-dc', 10))) {
-            Invoke-RestoreTool 'Power' "Idle timeout: $($pair[0])" "$($pair[1]) min (Windows default)" 'powercfg.exe' @('-change', "-$($pair[0])", "$($pair[1])")
-        }
-    } else {
-        Add-Action 'PLANNED' 'Power' 'Default power schemes' 'powercfg -restoredefaultschemes'
-        Add-Action 'PLANNED' 'Power' 'Chamber power scheme' "powercfg -delete $ChamberSchemeGuid"
-        Add-Action 'PLANNED' 'Power' 'Hibernation' 'powercfg -h on'
-        Add-Action 'PLANNED' 'Power' 'Fast Startup' 'HiberbootEnabled = 1'
-        Add-Action 'PLANNED' 'Power' 'Idle timeouts' 'monitor/standby/disk returned to Windows defaults'
+    $prior = Get-SavedValue $snap 'activePowerScheme' ''
+    $scheme = '381b4222-f694-41f0-9685-ff5bb260df2e'
+    if ($prior -match '(?i)\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b' -and $Matches[0] -ne $ChamberSchemeGuid) {
+        $scheme = $Matches[0]
     }
-    Write-Host ''
+    Invoke-PlanTool 'Power' 'Active scheme' 'powercfg.exe' @('/setactive', $scheme)
+    if (!$Apply -or (Invoke-NativeTool 'powercfg.exe' @('/getactivescheme')).Output -match [regex]::Escape($scheme)) {
+        if (!$Apply -or (Invoke-NativeTool 'powercfg.exe' @('/list')).Output -match $ChamberSchemeGuid) {
+            Invoke-PlanTool 'Power' 'Chamber scheme' 'powercfg.exe' @('/delete', $ChamberSchemeGuid)
+        }
+    }
+    $state = Get-SavedValue $snap 'powerState' $null
+    $hibernate = if ((Get-SavedValue $state 'HibernateEnabled' 1) -eq 0) { 'off' } else { 'on' }
+    Invoke-PlanTool 'Power' 'Hibernation' 'powercfg.exe' @('-h', $hibernate)
+    $fast = if ((Get-SavedValue $state 'HiberbootEnabled' 1) -eq 0) { 0 } else { 1 }
+    if ($Apply) {
+        try {
+            Set-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -Name 'HiberbootEnabled' -Value $fast -Type DWord
+            Add-Action 'RESTORED' 'Power' 'Fast Startup' "HiberbootEnabled = $fast"
+        } catch { Add-Action 'FAILED' 'Power' 'Fast Startup' $_.Exception.Message }
+    } else { Add-Action 'PLANNED' 'Power' 'Fast Startup' "HiberbootEnabled = $fast" }
 }
 
-# --- Network -----------------------------------------------------------------
 if (Test-Scope 'network') {
-    Write-Host '  --- Network ---' -ForegroundColor DarkMagenta
-    if ($Apply) {
-        Invoke-RestoreTool 'Network' 'TCP ECN capability' 'back to default' 'netsh.exe' @('int', 'tcp', 'set', 'global', 'ecncapability=default')
-        Invoke-RestoreTool 'Network' 'TCP autotuning' 'normal' 'netsh.exe' @('int', 'tcp', 'set', 'global', 'autotuninglevel=normal')
-    } else {
-        Add-Action 'PLANNED' 'Network' 'TCP global settings' 'ecncapability=default, autotuninglevel=normal'
+    $tcp = Get-SavedValue $snap 'tcpGlobal' $null
+    $ecn = Get-SavedValue $tcp 'ecncapability' 'default'
+    $auto = Get-SavedValue $tcp 'autotuninglevel' 'normal'
+    if ($ecn -in 'default','enabled','disabled') {
+        Invoke-PlanTool 'Network' 'TCP ECN' 'netsh.exe' @('int','tcp','set','global',"ecncapability=$ecn")
     }
-    Write-Host ''
+    if ($auto -in 'normal','disabled','restricted','highlyrestricted','experimental') {
+        Invoke-PlanTool 'Network' 'TCP autotuning' 'netsh.exe' @('int','tcp','set','global',"autotuninglevel=$auto")
+    }
 }
 
 # --- Hosts -------------------------------------------------------------------

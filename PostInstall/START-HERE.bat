@@ -11,6 +11,8 @@ echo    [1]  Verify system (checks every tweak)
 echo    [2]  Verify + create support report zip
 echo    [3]  Open Drivers folder
 echo    [4]  Read the guide
+echo    [N]  Test local gateway latency and packet loss
+echo    [M]  Match Ready - player setup, station comparison and frame times
 echo    [W]  Open the driver setup page
 echo.
 echo    --- Undo -----------------------------------
@@ -19,13 +21,44 @@ echo    [6]  Restore system (undoes the playbook)
 echo.
 echo    [Q]  Quit
 echo.
+set "choice="
 set /p choice="   Select: "
-if /i "%choice%"=="1" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Verify-Chamber.ps1" & pause & goto menu
-if /i "%choice%"=="2" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Verify-Chamber.ps1" -ClientReport & pause & goto menu
-if /i "%choice%"=="3" explorer "%~dp0Drivers" & goto menu
-if /i "%choice%"=="4" notepad "%~dp0README.txt" & goto menu
-if /i "%choice%"=="W" start "" "%~dp0Welcome.html" & goto menu
-if /i "%choice%"=="5" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Restore-Chamber.ps1" & pause & goto menu
+if /i "%choice%"=="N" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Test-Gateway.ps1"
+    pause
+    goto menu
+)
+if /i "%choice%"=="M" (
+    start "" "%~dp0MatchReady.html"
+    goto menu
+)
+if /i "%choice%"=="1" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Verify-Chamber.ps1"
+    pause
+    goto menu
+)
+if /i "%choice%"=="2" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Verify-Chamber.ps1" -ClientReport
+    pause
+    goto menu
+)
+if /i "%choice%"=="3" (
+    explorer "%~dp0Drivers"
+    goto menu
+)
+if /i "%choice%"=="4" (
+    notepad "%~dp0README.txt"
+    goto menu
+)
+if /i "%choice%"=="W" (
+    start "" "%~dp0Welcome.html"
+    goto menu
+)
+if /i "%choice%"=="5" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Restore-Chamber.ps1"
+    pause
+    goto menu
+)
 if /i "%choice%"=="6" goto restore
 if /i "%choice%"=="Q" exit /b
 goto menu
@@ -58,8 +91,17 @@ echo    [1]  Restore now
 echo    [2]  Restore, including HAGS and Xbox
 echo    [B]  Back to menu
 echo.
+set "rchoice="
 set /p rchoice="   Select: "
-if /i "%rchoice%"=="1" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Restore-Chamber.ps1" -Apply & pause & goto menu
-if /i "%rchoice%"=="2" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Restore-Chamber.ps1" -Apply -IncludeHags -IncludeXbox & pause & goto menu
+if /i "%rchoice%"=="1" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Restore-Chamber.ps1" -Apply
+    pause
+    goto menu
+)
+if /i "%rchoice%"=="2" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Verify\Restore-Chamber.ps1" -Apply -IncludeHags -IncludeXbox
+    pause
+    goto menu
+)
 if /i "%rchoice%"=="B" goto menu
 goto restore

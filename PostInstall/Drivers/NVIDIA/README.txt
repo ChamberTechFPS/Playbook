@@ -10,6 +10,12 @@ Drop your driver installer in this folder, or download:
 Chamber tips:
   - Custom install > uncheck GeForce Experience / NVIDIA App
     unless you need ShadowPlay
-  - "Nvidia Settings" folder: run the Import .bat files to apply
-    the Chamber 3D / GSYNC+VSYNC / DLSS profiles via
-    nvidiaProfileInspector
+  - All imports change the global Base Profile. In NVIDIA Profile
+    Inspector, export your existing profiles before running an import.
+    Keep the backup outside the Chamber installation folder.
+  - Import only what you want. 3D leaves sync and DLSS alone.
+    GSYNC+VSYNC changes synchronization. DLSS changes two SR overrides.
+  - To revert, import your saved profiles in Profile Inspector. Check
+    each changed setting against your baseline, especially settings
+    absent from the backup. Windows Restore in Chamber does not undo
+    manual driver changes.

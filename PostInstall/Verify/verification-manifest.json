@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedUtc": "2026-11-11T13:58:39Z",
+  "generatedUtc": "2026-12-18T06:19:57Z",
   "registryValues": [
     {
       "source": "1-power.yml",
@@ -64,21 +64,24 @@
       "path": "HKCU\\Control Panel\\Mouse",
       "value": "MouseSpeed",
       "type": "REG_SZ",
-      "data": "0"
+      "data": "0",
+      "option": "tune-mouse"
     },
     {
       "source": "4-registry.yml",
       "path": "HKCU\\Control Panel\\Mouse",
       "value": "MouseThreshold1",
       "type": "REG_SZ",
-      "data": "0"
+      "data": "0",
+      "option": "tune-mouse"
     },
     {
       "source": "4-registry.yml",
       "path": "HKCU\\Control Panel\\Mouse",
       "value": "MouseThreshold2",
       "type": "REG_SZ",
-      "data": "0"
+      "data": "0",
+      "option": "tune-mouse"
     },
     {
       "source": "4-registry.yml",
@@ -614,21 +617,24 @@
       "path": "HKCU\\Control Panel\\Accessibility\\StickyKeys",
       "value": "Flags",
       "type": "REG_SZ",
-      "data": "506"
+      "data": "506",
+      "option": "tune-keys"
     },
     {
       "source": "8-configure-windows.yml",
       "path": "HKCU\\Control Panel\\Accessibility\\ToggleKeys",
       "value": "Flags",
       "type": "REG_SZ",
-      "data": "58"
+      "data": "58",
+      "option": "tune-keys"
     },
     {
       "source": "8-configure-windows.yml",
       "path": "HKCU\\Control Panel\\Accessibility\\Keyboard Response",
       "value": "Flags",
       "type": "REG_SZ",
-      "data": "122"
+      "data": "122",
+      "option": "tune-keys"
     },
     {
       "source": "8-configure-windows.yml",

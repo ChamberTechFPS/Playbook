@@ -16,7 +16,8 @@ Makes zero changes. Params:
 [CmdletBinding()]
 param(
     [switch]$Detailed,
-    [switch]$ClientReport
+    [switch]$ClientReport,
+    [switch]$StrictExit
 )
 
 Set-StrictMode -Version Latest
@@ -93,10 +94,33 @@ function Get-ChamberRamBytes {
 }
 
 # --- Registry ---------------------------------------------------------------
+$receipt = $null
+$receiptPath = 'C:\ChamberTech\deployment-receipt.json'
+if (Test-Path -LiteralPath $receiptPath) {
+    try {
+        $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
+    } catch {
+        Add-Check 'WARN' 'Deployment' 'Deployment receipt' "Present but unreadable: $($_.Exception.Message)"
+    }
+} else {
+    Add-Check 'INFO' 'Deployment' 'Deployment receipt' 'Not present - options below are reported as applied/not-applied only'
+}
+
+$selected = @()
+$requiredFields = 'selectedOptions','completedUtc','installMode','chamberVersion','browser'
+if ($receipt -and !@($requiredFields | Where-Object { !$receipt.PSObject.Properties[$_] }).Count -and
+    $receipt.selectedOptions -is [array] -and $receipt.browser -and
+    !@('option','result','detail' | Where-Object { !$receipt.browser.PSObject.Properties[$_] }).Count) {
+    $selected = @($receipt.selectedOptions)
+} elseif ($receipt) {
+    Add-Check 'WARN' 'Deployment' 'Receipt' 'Incomplete receipt. Cannot verify selections.'
+    $receipt = $null
+}
+
 if ($manifest) {
     $regFail = 0; $regPass = 0; $optSkipped = 0; $ramSkipped = 0
     foreach ($entry in $manifest.registryValues) {
-        $isOptional = [bool]($entry.PSObject.Properties.Name -contains 'option')
+        $isOptional = [bool]($entry.PSObject.Properties.Name -contains 'option' -and $selected -notcontains $entry.option)
         # 'apply', 'skip' (RAM below the guard - leaving the value unset is correct),
         # 'unknown' (could not read RAM - do not fail a memory tweak blindly).
         $ramGate = 'apply'
@@ -196,7 +220,7 @@ if ($manifest) {
     # --- Services -----------------------------------------------------------
     $svcFail = 0; $svcPass = 0; $svcOpt = 0
     foreach ($svc in $manifest.services) {
-        $isOptional = [bool]($svc.PSObject.Properties.Name -contains 'option')
+        $isOptional = [bool]($svc.PSObject.Properties.Name -contains 'option' -and $selected -notcontains $svc.option)
         $startKey = "HKLM:\SYSTEM\CurrentControlSet\Services\$($svc.name)"
         $actual = $null
         if (Test-Path -LiteralPath $startKey) {
@@ -272,8 +296,12 @@ if ($manifest) {
         $xboxPresent = @($manifest.debloat.xbox | Where-Object {
             @(Get-AppxPackage -AllUsers -Name $_ -ErrorAction SilentlyContinue).Count -gt 0
         })
-        if ($xboxPresent.Count -gt 0) { Add-Check 'INFO' 'Debloat' 'Xbox packages' "present - expected unless 'Remove Xbox Services' was selected" }
-        else { Add-Check 'INFO' 'Debloat' 'Xbox packages' 'removed (Remove Xbox Services was selected)' }
+        $unexpected = @($xboxPresent | Where-Object {
+            $selected -contains 'remove-xbox' -or
+            ($selected -contains 'remove-launcher' -and $_ -in 'Microsoft.GamingApp','Microsoft.XboxApp')
+        })
+        if ($unexpected.Count) { Add-Check 'FAIL' 'Debloat' 'Xbox packages remaining' ($unexpected -join ', ') }
+        else { Add-Check 'INFO' 'Debloat' 'Xbox packages' "$($xboxPresent.Count) present" }
     } catch {
         Add-Check 'WARN' 'Debloat' 'AppX state' 'Could not query AppX package state'
     }
@@ -293,18 +321,6 @@ if ($manifest) {
 # It is absent on any machine set up before receipts existed, and on a run that
 # died before Phase 10. Missing is INFO, never FAIL - the rest of the report is
 # still valid without it (FR-035).
-$receipt = $null
-$receiptPath = 'C:\ChamberTech\deployment-receipt.json'
-if (Test-Path -LiteralPath $receiptPath) {
-    try {
-        $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
-    } catch {
-        Add-Check 'WARN' 'Deployment' 'Deployment receipt' "Present but unreadable: $($_.Exception.Message)"
-    }
-} else {
-    Add-Check 'INFO' 'Deployment' 'Deployment receipt' 'Not present - options below are reported as applied/not-applied only'
-}
-
 if ($receipt) {
     $mode = if ($receipt.installMode) { $receipt.installMode } else { 'Unknown' }
     Add-Check 'INFO' 'Deployment' 'Install mode' $mode
@@ -319,7 +335,6 @@ if ($receipt) {
         Add-Check 'FAIL' 'Deployment' 'Chamber run completed' 'Receipt was never closed - the playbook did not finish Phase 10'
     }
 
-    $selected = @($receipt.selectedOptions)
     if ($selected.Count -gt 0) {
         Add-Check 'INFO' 'Deployment' 'Selected options' ($selected -join ', ')
     } else {
@@ -570,17 +585,18 @@ public static extern bool EnumDisplayDevices(string device, uint devNum, ref DIS
 try {
     $eeePattern = 'Energy[- ]Efficient Ethernet|Green Ethernet|Advanced EEE|Power Saving Mode|Gigabit Lite'
     $wired = @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.Status -eq 'Up' -and $_.MediaType -eq '802.3' })
+    if (!$wired.Count) { Add-Check 'INFO' 'Setup' 'Ethernet' 'No active wired adapter' }
     foreach ($nic in $wired) {
-        $on = @(Get-NetAdapterAdvancedProperty -Name $nic.Name -ErrorAction SilentlyContinue | Where-Object {
-            $_.DisplayName -match $eeePattern -and $_.DisplayValue -match '^(On|Enabled)$'
-        })
-        if ($on.Count -gt 0) {
-            $names = @($on | ForEach-Object { $_.DisplayName }) -join ', '
-            Add-Check 'WARN' 'Setup' "NIC power saving [$($nic.InterfaceDescription)]" `
-                "On: $names. Device Manager > Network adapters > $($nic.InterfaceDescription) > Advanced - set each to Disabled."
-        } else {
-            Add-Check 'PASS' 'Setup' "NIC power saving [$($nic.InterfaceDescription)]" 'Energy-saving features off'
-        }
+        $label = "NIC power saving [$($nic.InterfaceDescription)]"
+        try {
+            $props = @(Get-NetAdapterAdvancedProperty -Name $nic.Name -ErrorAction Stop |
+                Where-Object { $_.DisplayName -match $eeePattern -or $_.RegistryKeyword -eq '*EEE' })
+            $on = @($props | Where-Object { $_.DisplayValue -match '^(On|Enabled)$' })
+            if ($on.Count) { Add-Check 'WARN' 'Setup' $label "Enabled: $($on.DisplayName -join ', ')" }
+            elseif (!$props.Count -or @($props | Where-Object { $_.DisplayValue -notmatch '^(Off|Disabled)$' }).Count) {
+                Add-Check 'INFO' 'Setup' $label 'Unverified. Driver properties unavailable or unrecognized.'
+            } else { Add-Check 'PASS' 'Setup' $label 'Recognized energy-saving settings off' }
+        } catch { Add-Check 'INFO' 'Setup' $label 'Unverified. Could not read driver properties.' }
     }
 } catch { Add-Check 'INFO' 'Setup' 'NIC power saving' 'Could not query network adapters' }
 
@@ -653,6 +669,23 @@ try {
 
 try { Add-Check 'INFO' 'Stats' 'Process Count' "$(@(Get-Process).Count) running processes" } catch { }
 
+$rebootKeys = @(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'
+    )
+$restartMarkers = @($rebootKeys | Where-Object { Test-Path -LiteralPath $_ })
+if ($restartMarkers.Count) { Add-Check 'WARN' 'Setup' 'Restart pending' 'Restart Windows and rerun verification.' }
+$audio = @()
+$links = @()
+try {
+    $audio = @(Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction Stop | Select-Object FriendlyName,Status)
+    foreach ($endpoint in $audio) { Add-Check 'INFO' 'Audio' $endpoint.FriendlyName $endpoint.Status }
+} catch { Add-Check 'INFO' 'Audio' 'Endpoints' 'Unverified. Check Sound settings.' }
+try {
+    $links = @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object Status -eq 'Up' | Select-Object InterfaceDescription,LinkSpeed)
+    foreach ($link in $links) { Add-Check 'INFO' 'Network' $link.InterfaceDescription $link.LinkSpeed }
+} catch { Add-Check 'INFO' 'Network' 'Link speed' 'Unverified' }
+
 # --- Output -------------------------------------------------------------------
 Write-Host ''
 foreach ($c in $checks) { Write-Result -Status $c.Status -Label $c.Label -Detail $c.Detail }
@@ -673,6 +706,9 @@ try {
     $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
     $ver = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
     $report = [ordered]@{
+        restartMarkers = $restartMarkers
+        audioEndpoints = $audio
+        adapters = $links
         timestamp    = (Get-Date).ToString('o')
         computerName = $env:COMPUTERNAME
         os           = [ordered]@{
@@ -682,6 +718,7 @@ try {
         }
         cpu          = (Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Name)
         gpu          = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+        graphicsDrivers = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object Name,DriverVersion)
         manifestGeneratedUtc = if ($manifest) { $manifest.generatedUtc } else { $null }
         deploymentReceipt    = $receipt
         summary      = [ordered]@{ total = @($checks).Count; failed = $failCount; warnings = $warnCount }
@@ -712,7 +749,13 @@ try {
         Write-Host '  Send this zip to ChamberTech support.' -ForegroundColor White
     }
 } catch {
+    if ($StrictExit) { throw }
     Write-Host "  WARN: Could not write results: $($_.Exception.Message)" -ForegroundColor Yellow
 }
 
 Write-Host ''
+if ($StrictExit) {
+    if ($failCount) { exit 1 }
+    if (!$manifest -or !$receipt -or $warnCount) { exit 3 }
+    exit 0
+}

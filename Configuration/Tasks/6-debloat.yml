@@ -28,3 +28,13 @@ actions:
       wait: true
       option: 'remove-xbox'
       errorAction: Log
+
+  - !status: {status: 'Step 5 of 8: Removing Xbox launcher', option: 'remove-launcher'}
+
+  - !cmd:
+      exeDir: true
+      runas: currentUserElevated
+      command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Invoke-BalancedDebloat.ps1" -LauncherOnly'
+      wait: true
+      option: 'remove-launcher'
+      errorAction: Log
