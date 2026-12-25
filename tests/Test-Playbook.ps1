@@ -72,3 +72,64 @@ if ((& $check) -ne 0) { throw 'Unselected settings were required' }
 $receipt = $null
 if ((& $check) -ne 0) { throw 'Legacy receipt fallback failed' }
 Write-Output 'Selected, unselected and missing receipt checks passed.'
+
+# The task and AppX blocks list once, and fall back to per-name lookups when the
+# listing throws, reports an error or comes back empty. The rows never change.
+$start = $verify.IndexOf('    # --- Scheduled tasks ---')
+$tasksBlock = $verify.Substring($start,$verify.IndexOf('    # --- Services ---',$start)-$start)
+$start = $verify.IndexOf('    # --- Debloat ---')
+$appxBlock = $verify.Substring($start,$verify.IndexOf("`n}",$start,[StringComparison]::Ordinal)-$start)
+$check = [scriptblock]::Create($tasksBlock + $appxBlock)
+function Add-Check($Status,$Category,$Label,$Detail) { "$Status|$Label|$Detail" }
+function Get-Simulated($Kind,$Items,[bool]$ByName) {
+    $calls[$Kind]++
+    if (!$ByName) {
+        if ($mode -eq 'throws') { throw 'Simulated listing failure' }
+        if ($mode -eq 'empty') { return }
+        if ($mode -eq 'partial') { $Items | Select-Object -First 1; return }
+    }
+    $Items
+}
+function Get-ScheduledTask {
+    [CmdletBinding()] param($TaskPath,$TaskName)
+    $byName = $PSBoundParameters.ContainsKey('TaskName')
+    Get-Simulated 'task' @($tasks | Where-Object { !$byName -or ($_.TaskPath -eq $TaskPath -and $_.TaskName -eq $TaskName) }) $byName
+    if (!$byName -and $mode -eq 'partial') { Write-Error 'Simulated listing error' }
+}
+function Get-AppxPackage {
+    [CmdletBinding()] param([switch]$AllUsers,$Name)
+    if (!$AllUsers) { throw 'AppX query must cover all users' }
+    $byName = $PSBoundParameters.ContainsKey('Name')
+    Get-Simulated 'appx' @($packages | Where-Object { !$byName -or $_.Name -eq $Name }) $byName
+    if (!$byName -and $mode -eq 'partial') { Write-Error 'Simulated listing error' }
+}
+function Get-AppxProvisionedPackage { [CmdletBinding()] param([switch]$Online) [pscustomobject]@{DisplayName='App.Provisioned'} }
+$manifest = [pscustomobject]@{
+    scheduledTasks = @('\One\Same','\one\ready','\One\Missing' | ForEach-Object { [pscustomobject]@{path=$_;state='disable';source='test'} })
+    debloat = [pscustomobject]@{balanced=@('App.Installed','App.Provisioned','App.Missing');xbox=@('Microsoft.GamingApp','Microsoft.XboxApp')}
+}
+# \Two\Same shares a leaf name and must not be mistaken for \One\Same.
+$tasks = @(
+    [pscustomobject]@{TaskPath='\One\';TaskName='Same';State='Disabled'}
+    [pscustomobject]@{TaskPath='\Two\';TaskName='Same';State='Ready'}
+    [pscustomobject]@{TaskPath='\One\';TaskName='Ready';State='Ready'}
+)
+$packages = @('Other.App','app.installed','Microsoft.GamingApp' | ForEach-Object { [pscustomobject]@{Name=$_} })
+$selected = @('remove-launcher')
+$Detailed = $true
+$expected = @(
+    'PASS|\One\Same|state = Disabled'
+    'FAIL|\one\ready|expected disabled, actual Ready (from test)'
+    'INFO|\One\Missing|not present on this build (not a failure)'
+    'FAIL|Telemetry scheduled tasks|1 as configured, 1 mismatched, 1 not present on this build'
+    'WARN|Balanced debloat|2 still present: App.Installed, App.Provisioned'
+    'FAIL|Xbox packages remaining|Microsoft.GamingApp'
+) -join "`n"
+foreach ($mode in 'works','throws','partial','empty') {
+    $calls = @{task=0;appx=0}
+    $rows = @(& $check) -join "`n"
+    if ($rows -ne $expected) { throw "Listing $mode changed the checks: $rows" }
+    $want = if ($mode -eq 'works') { '1/1' } else { '4/6' }
+    if ("$($calls.task)/$($calls.appx)" -ne $want) { throw "Listing $mode made $($calls.task)/$($calls.appx) calls, expected $want" }
+}
+Write-Output 'Batched task and AppX lookups passed.'
