@@ -9,6 +9,9 @@ compare/
 # Python bytecode from running tools/*.py
 __pycache__/
 
+# Python that tools/Check.ps1 downloads when none is installed
+.tools/
+
 # Built playbook archives belong in GitHub Releases, not the repo
 *.apbx
 files.zip

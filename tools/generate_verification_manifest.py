@@ -7,8 +7,11 @@ post-install verifier reads. Regenerate whenever tasks change:
 
     python3 tools/generate_verification_manifest.py
 
-Runs in CI (see .github/workflows/release.yml) so the manifest can never
-drift out of sync with the playbook.
+With --check nothing is written: the committed manifest is compared with the
+one the tasks produce now, and a difference exits 1.
+
+Runs in CI (see .github/workflows/check.yml and release.yml) so the manifest
+can never drift out of sync with the playbook.
 
 Deliberately line-based rather than a full YAML parser: AME task files are
 regular, and this avoids a PyYAML dependency (bang-tags break stock loaders).
@@ -19,6 +22,8 @@ way, behind an 8 GB RAM guard, and used to be invisible to Verify, the
 pre-install snapshot and Restore.
 """
 
+import argparse
+import difflib
 import json
 import re
 import sys
@@ -297,7 +302,50 @@ def parse_actions(text: str):
     return actions
 
 
+def manifest_lines(manifest):
+    """One line per manifest entry, so a difference names the whole entry."""
+    lines = []
+    for key in sorted(manifest):
+        if key == "generatedUtc":  # changes on every run
+            continue
+        value = manifest[key]
+        for item in value if isinstance(value, list) and value else [value]:
+            lines.append(f"{key}: {json.dumps(item, sort_keys=True)}")
+    return lines
+
+
+def check_committed(manifest) -> int:
+    """Compare with the manifest on disk. Parsed, so line endings do not matter."""
+    rel = OUT.relative_to(REPO).as_posix()
+    fix = "Run tools/generate_verification_manifest.py and commit the result."
+    try:
+        committed = json.loads(OUT.read_text(encoding="utf-8"))
+        if not isinstance(committed, dict):
+            raise ValueError("not a JSON object")
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: {rel} could not be read: {exc}\n{fix}", file=sys.stderr)
+        return 1
+    diff = [
+        line
+        for line in difflib.unified_diff(manifest_lines(committed), manifest_lines(manifest), n=0, lineterm="")
+        if not line.startswith(("---", "+++", "@@"))
+    ]
+    if not diff:
+        print(f"{rel} is up to date.")
+        return 0
+    print(f"ERROR: {rel} is stale (- committed, + current tasks). {fix}", file=sys.stderr)
+    for line in diff[:20]:
+        print(f"  {line}", file=sys.stderr)
+    if len(diff) > 20:
+        print(f"  ... and {len(diff) - 20} more", file=sys.stderr)
+    return 1
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Generate the verification manifest.")
+    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 if the committed manifest is stale")
+    args = parser.parse_args()
+
     if not TASKS_DIR.is_dir():
         print(f"ERROR: {TASKS_DIR} not found — run from repo root layout", file=sys.stderr)
         return 2
@@ -401,6 +449,11 @@ def main() -> int:
             names = [unquote(x) for x in m.group(1).split(",") if unquote(x)]
             bucket = "xbox" if xbox_start != -1 and m.start() > xbox_start else "balanced"
             manifest["debloat"][bucket].extend(names)
+
+    if args.check:
+        for err in parse_errors:
+            print(f"ERROR: {err}", file=sys.stderr)
+        return max(check_committed(manifest), 1 if parse_errors else 0)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
