@@ -104,13 +104,37 @@ function Show-DebloatList {
     Write-Host ''
 }
 
-function Remove-AppxTarget {
-    param([string]$Name)
+# Listing every package once is much faster than one query per target name. A
+# listing that fails, reports any error or comes back empty is not trusted: it
+# returns nothing, and the callers below query each name instead.
+function Get-PackageListing {
+    param(
+        [Parameter(Mandatory)][string]$Kind,
+        [Parameter(Mandatory)][scriptblock]$Query
+    )
+
+    $reason = 'no packages returned'
+    try {
+        $packages = @(& $Query)
+        if ($packages.Count -gt 0) { return $packages }
+    } catch {
+        $reason = $_.Exception.Message
+    }
+    Write-DebloatLog "Could not list $Kind packages, checking each name instead: $reason" -Level WARN
+}
+
+# Both functions return $true when they removed something.
+function Remove-InstalledTarget {
+    param([string]$Name, [object[]]$Listing)
 
     $removedSomething = $false
 
     try {
-        $installed = @(Get-AppxPackage -AllUsers -Name $Name -ErrorAction SilentlyContinue)
+        $installed = if ($Listing) {
+            @($Listing | Where-Object { $_.Name -eq $Name })
+        } else {
+            @(Get-AppxPackage -AllUsers -Name $Name -ErrorAction SilentlyContinue)
+        }
     } catch {
         $installed = @()
         Write-DebloatLog "Could not query installed package $Name`: $($_.Exception.Message)" -Level WARN
@@ -132,8 +156,20 @@ function Remove-AppxTarget {
         }
     }
 
+    return $removedSomething
+}
+
+function Remove-ProvisionedTarget {
+    param([string]$Name, [object[]]$Listing)
+
+    $removedSomething = $false
+
     try {
-        $provisioned = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq $Name })
+        $provisioned = if ($Listing) {
+            @($Listing | Where-Object { $_.DisplayName -eq $Name })
+        } else {
+            @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq $Name })
+        }
     } catch {
         $provisioned = @()
         Write-DebloatLog "Could not query provisioned package $Name`: $($_.Exception.Message)" -Level WARN
@@ -149,9 +185,7 @@ function Remove-AppxTarget {
         }
     }
 
-    if (-not $removedSomething) {
-        Write-DebloatLog "Not present: $Name"
-    }
+    return $removedSomething
 }
 
 function Remove-OneDrive {
@@ -226,10 +260,24 @@ Write-DebloatLog "Starting Chamber $scopeLabel."
 Write-DebloatLog "Log path: $LogPath"
 Write-DebloatLog 'Preserved by default: Store, App Installer/winget, Windows Security, Calculator, Notepad, Snipping Tool, Photos, Paint, and Xbox/Game Pass unless selected.'
 
+$removedNames = @()
+$listing = @(Get-PackageListing -Kind 'installed' -Query { Get-AppxPackage -AllUsers -ErrorAction Stop })
 foreach ($target in $targets) {
     Write-DebloatLog "Target group: $($target.DisplayName)"
     foreach ($name in $target.AppxNames) {
-        Remove-AppxTarget -Name $name
+        if (Remove-InstalledTarget -Name $name -Listing $listing) { $removedNames += $name }
+    }
+}
+
+# Listed only now: removing an app for all users usually deprovisions it too, and
+# an earlier listing would still contain it.
+$listing = @(Get-PackageListing -Kind 'provisioned' -Query { Get-AppxProvisionedPackage -Online -ErrorAction Stop })
+foreach ($target in $targets) {
+    foreach ($name in $target.AppxNames) {
+        $removed = Remove-ProvisionedTarget -Name $name -Listing $listing
+        if (-not $removed -and $removedNames -notcontains $name) {
+            Write-DebloatLog "Not present: $name"
+        }
     }
 }
 

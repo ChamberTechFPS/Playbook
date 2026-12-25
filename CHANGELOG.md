@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com); versions follow [
 
 ## [Unreleased]
 
+- Debloat lists installed and provisioned packages once instead of once per app
+  name. The apps removed are the same.
+
 ## [1.4.0-beta] - 2026-12-17
 
 - Added offline Match Ready, portable preference files, report comparison,
