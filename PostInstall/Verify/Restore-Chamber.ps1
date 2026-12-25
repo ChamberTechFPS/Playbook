@@ -132,6 +132,28 @@ function ConvertTo-PsRegPath {
                      -replace '^HKCR\\', 'Registry::HKEY_CLASSES_ROOT\' -replace '^HKU\\', 'Registry::HKEY_USERS\')
 }
 
+# One listing replaces a query per package name. Returns $null when the listing
+# fails or is empty: Find-AppxPackage then asks for each name, so a failed
+# listing is never mistaken for "nothing installed".
+function Get-AppxListing {
+    param([switch]$AllUsers)
+    $byName = [hashtable]::new([StringComparer]::OrdinalIgnoreCase)
+    try {
+        foreach ($pkg in Get-AppxPackage -AllUsers:$AllUsers -ErrorAction Stop) {
+            if (-not $byName.ContainsKey($pkg.Name)) { $byName[$pkg.Name] = [System.Collections.Generic.List[object]]::new() }
+            $byName[$pkg.Name].Add($pkg)
+        }
+    } catch { return $null }
+    if ($byName.Count -eq 0) { return $null }
+    return $byName
+}
+
+function Find-AppxPackage {
+    param($Listing, [string]$Name, [switch]$AllUsers)
+    if ($null -eq $Listing) { return Get-AppxPackage -AllUsers:$AllUsers -Name $Name -ErrorAction SilentlyContinue }
+    if ($Listing.ContainsKey($Name)) { return $Listing[$Name] }
+}
+
 # REG_BINARY values (UserPreferencesMask) travel as hex strings - the form AME's
 # YAML uses - so a snapshot round-trips them instead of writing back the
 # space-separated decimal that [string] makes of a byte array.
@@ -454,8 +476,9 @@ if ($Snapshot) {
     $installedAppx = @()
     try {
         $allTargets = @($manifest.debloat.balanced) + @($manifest.debloat.xbox)
+        $allUsersAppx = Get-AppxListing -AllUsers
         $installedAppx = @($allTargets | Where-Object {
-            @(Get-AppxPackage -AllUsers -Name $_ -ErrorAction SilentlyContinue).Count -gt 0
+            @(Find-AppxPackage $allUsersAppx $_ -AllUsers).Count -gt 0
         })
     } catch { }
 
@@ -738,10 +761,16 @@ if (Test-Scope 'registry') {
 # skipped.
 if ((Test-Scope 'tasks') -and ($manifest.PSObject.Properties.Name -contains 'scheduledTasks')) {
     Write-Host '  --- Scheduled tasks ---' -ForegroundColor DarkMagenta
+    # One listing replaces a query per task. If it fails, ask for each task.
+    $taskMap = @{}
+    try {
+        foreach ($item in Get-ScheduledTask -ErrorAction Stop) { $taskMap["$($item.TaskPath)$($item.TaskName)"] = $item }
+    } catch { $taskMap = @{} }
     foreach ($t in $manifest.scheduledTasks) {
         $folder = (Split-Path -Path $t.path -Parent).TrimEnd('\') + '\'
         $leaf = Split-Path -Path $t.path -Leaf
-        $task = Get-ScheduledTask -TaskPath $folder -TaskName $leaf -ErrorAction SilentlyContinue
+        $task = if ($taskMap.Count -gt 0) { $taskMap["$folder$leaf"] }
+                else { Get-ScheduledTask -TaskPath $folder -TaskName $leaf -ErrorAction SilentlyContinue }
         if (-not $task) { Add-Action 'SKIPPED' 'Tasks' $t.path 'not present on this build'; continue }
         $wantEnabled = ($t.state -eq 'disable')
         $isEnabled = ($task.State -ne 'Disabled')
@@ -914,9 +943,11 @@ if (Test-Scope 'debloat') {
 
     $needStore = [System.Collections.Generic.List[string]]::new()
     $reRegistered = 0
+    $allUsersAppx = Get-AppxListing -AllUsers
+    $userAppx = Get-AppxListing
     foreach ($name in $targets) {
-        $onDisk = @(Get-AppxPackage -AllUsers -Name $name -ErrorAction SilentlyContinue)
-        $forUser = @(Get-AppxPackage -Name $name -ErrorAction SilentlyContinue)
+        $onDisk = @(Find-AppxPackage $allUsersAppx $name -AllUsers)
+        $forUser = @(Find-AppxPackage $userAppx $name)
         if ($forUser.Count -gt 0) { continue }   # already installed for this user
 
         if ($onDisk.Count -gt 0) {

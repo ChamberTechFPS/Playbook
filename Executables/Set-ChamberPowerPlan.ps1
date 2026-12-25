@@ -88,7 +88,7 @@ function Test-IsDualCcdX3d {
     # Every dual-CCD X3D part to date has more than 8 cores; every single-CCD one
     # (5800X3D, 7800X3D, 9800X3D, 5700X3D) has 8 or fewer, and does not need
     # parking to steer games.
-    $cpu = Get-CimInstance -ClassName Win32_Processor | Select-Object -First 1
+    $cpu = Get-CimInstance -ClassName Win32_Processor -Property Name, NumberOfCores | Select-Object -First 1
     return ($cpu.Name -match 'X3D' -and $cpu.NumberOfCores -gt 8)
 }
 
