@@ -195,10 +195,21 @@ if ($manifest) {
     # --- Scheduled tasks ----------------------------------------------------
     if ($manifest.PSObject.Properties.Name -contains 'scheduledTasks') {
         $taskFail = 0; $taskPass = 0; $taskAbsent = 0
+        # One listing costs about as much as one lookup. An error or an empty list
+        # would read as "every task absent", so then ask for each task by name.
+        $taskMap = @{}
+        $taskErrors = $null
+        try {
+            foreach ($item in Get-ScheduledTask -ErrorAction SilentlyContinue -ErrorVariable taskErrors) {
+                $taskMap["$($item.TaskPath)$($item.TaskName)"] = $item
+            }
+        } catch { $taskErrors = $_ }
+        $taskListed = $taskMap.Count -gt 0 -and -not $taskErrors
         foreach ($t in $manifest.scheduledTasks) {
             $folder = (Split-Path -Path $t.path -Parent).TrimEnd('\') + '\'
             $leaf = Split-Path -Path $t.path -Leaf
-            $task = Get-ScheduledTask -TaskPath $folder -TaskName $leaf -ErrorAction SilentlyContinue
+            $task = if ($taskListed) { $taskMap["$folder$leaf"] }
+                    else { Get-ScheduledTask -TaskPath $folder -TaskName $leaf -ErrorAction SilentlyContinue }
             if (-not $task) {
                 $taskAbsent++
                 if ($Detailed) { Add-Check 'INFO' 'Tasks' $t.path 'not present on this build (not a failure)' }
@@ -281,10 +292,20 @@ if ($manifest) {
     # --- Debloat --------------------------------------------------------------
     try {
         $provisionedNames = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Select-Object -ExpandProperty DisplayName)
+        # Same as the tasks above: list once, and only ask per name if that fails.
+        $installedNames = @()
+        $appxErrors = $null
+        try {
+            $installedNames = @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue -ErrorVariable appxErrors | Select-Object -ExpandProperty Name)
+        } catch { $appxErrors = $_ }
+        if ($appxErrors -or $installedNames.Count -eq 0) {
+            $installedNames = @(foreach ($name in @($manifest.debloat.balanced) + @($manifest.debloat.xbox)) {
+                Get-AppxPackage -AllUsers -Name $name -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+            })
+        }
         $leftovers = [System.Collections.Generic.List[string]]::new()
         foreach ($name in $manifest.debloat.balanced) {
-            $installed = @(Get-AppxPackage -AllUsers -Name $name -ErrorAction SilentlyContinue)
-            if ($installed.Count -gt 0 -or ($provisionedNames -contains $name)) { $leftovers.Add($name) }
+            if (($installedNames -contains $name) -or ($provisionedNames -contains $name)) { $leftovers.Add($name) }
         }
         if ($leftovers.Count -eq 0) {
             Add-Check 'PASS' 'Debloat' 'Balanced debloat' "all $(@($manifest.debloat.balanced).Count) target packages absent"
@@ -293,9 +314,7 @@ if ($manifest) {
             $suffix = if ($leftovers.Count -gt 6) { ", +$($leftovers.Count - 6) more" } else { '' }
             Add-Check 'WARN' 'Debloat' 'Balanced debloat' "$($leftovers.Count) still present: $sample$suffix"
         }
-        $xboxPresent = @($manifest.debloat.xbox | Where-Object {
-            @(Get-AppxPackage -AllUsers -Name $_ -ErrorAction SilentlyContinue).Count -gt 0
-        })
+        $xboxPresent = @($manifest.debloat.xbox | Where-Object { $installedNames -contains $_ })
         $unexpected = @($xboxPresent | Where-Object {
             $selected -contains 'remove-xbox' -or
             ($selected -contains 'remove-launcher' -and $_ -in 'Microsoft.GamingApp','Microsoft.XboxApp')
@@ -625,8 +644,10 @@ try {
 # Dual-CCD Ryzen X3D: game-to-cache-CCD steering needs AMD's chipset driver (the
 # 3D V-Cache Performance Optimizer) as well as Game Mode and the Balanced-based
 # Chamber plan. Without the driver, Windows schedules games across both CCDs.
+$cpu = $null
 try {
-    $cpu = Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object -First 1
+    # Name the properties: a full Win32_Processor query takes about a second.
+    $cpu = Get-CimInstance -ClassName Win32_Processor -Property Name,NumberOfCores -ErrorAction Stop | Select-Object -First 1
     if ($cpu.Name -match 'X3D' -and $cpu.NumberOfCores -gt 8) {
         $vcache = @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object {
             $_.FriendlyName -match '3D V-Cache Performance Optimizer' -and $_.Status -eq 'OK'
@@ -716,7 +737,7 @@ try {
             build          = if ($ver) { "$($ver.CurrentBuildNumber).$($ver.UBR)" } else { $null }
             displayVersion = if ($ver) { $ver.DisplayVersion } else { $null }
         }
-        cpu          = (Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Name)
+        cpu          = if ($cpu) { $cpu.Name } else { $null }
         gpu          = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
         graphicsDrivers = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object Name,DriverVersion)
         manifestGeneratedUtc = if ($manifest) { $manifest.generatedUtc } else { $null }
