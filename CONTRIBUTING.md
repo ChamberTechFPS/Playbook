@@ -10,8 +10,9 @@
 
 1. Edit task YAML in `Configuration/Tasks/` (see [AME docs](https://docs.amelabs.net/creating_playbooks.html) for action syntax).
 2. Regenerate the verification manifest: `python3 tools/generate_verification_manifest.py` — commit the updated `PostInstall/Verify/verification-manifest.json`. CI fails if it's stale.
-3. Package locally: 7z the repo contents (not the folder) with password `malte`, rename to `.apbx`.
-4. Test in a VM, run verification, include the summary in your PR.
+3. Run the CI checks locally: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/Check.ps1`. It needs no admin rights and changes no Windows settings. If Python is not installed, it downloads a portable copy into `.tools/` (git-ignored), and `.tools/python-3.12.10/python.exe` can run step 2.
+4. Package locally with the `7z` command in `AGENTS.md`. Do not archive the whole folder, which would include `.tools/`.
+5. Test in a VM, run verification, include the summary in your PR.
 
 ## Style
 

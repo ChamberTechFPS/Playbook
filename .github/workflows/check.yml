@@ -11,6 +11,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: python tools/validate_playbook_conf.py
-      - run: python tools/generate_verification_manifest.py
+      - run: python tools/generate_verification_manifest.py --check
       - shell: powershell
         run: ./tests/Test-Playbook.ps1
